@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Smart College Treasure Hunt — Campus WebAR Game</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['Cinzel', 'Georgia', 'serif']
+      },
+      colors: {
+        navy: { 950: '#040916', 900: '#071128', 850: '#0b1838', 800: '#10214a', 700: '#19326b' },
+        gold: { 200: '#fef08a', 300: '#fde68a', 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706' }
+      },
+      boxShadow: {
+        gold: '0 0 28px rgba(245, 158, 11, 0.22)',
+        'gold-lg': '0 0 48px rgba(251, 191, 36, 0.34)'
+      }
+    }
+  }
+};
+</script>
+<style>
+html, body {
+  background: radial-gradient(circle at top center, #112452 0%, #071128 48%, #040916 100%);
+  background-attachment: fixed;
+  color: #f8fafc;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+.gold-gradient-text {
+  background: linear-gradient(135deg, #fef08a 0%, #fbbf24 45%, #d97706 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.glass-card {
+  background: linear-gradient(180deg, rgba(16, 33, 74, 0.78) 0%, rgba(7, 17, 40, 0.88) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.22);
+  backdrop-filter: blur(12px);
+}
+.glass-card-subtle {
+  background: rgba(11, 24, 56, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  backdrop-filter: blur(10px);
+}
+.scan-laser { animation: laserSweep 2.4s ease-in-out infinite; }
+@keyframes laserSweep {
+  0%, 100% { top: 8%; opacity: 0.4; }
+  50% { top: 88%; opacity: 1; }
+}
+.pulse-ring { animation: pulseRing 2.2s ease-out infinite; }
+@keyframes pulseRing {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.55); }
+  70% { transform: scale(1); box-shadow: 0 0 0 18px rgba(251, 191, 36, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+}
+.float-slow { animation: floatSlow 3.5s ease-in-out infinite; }
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+.btn-gold {
+  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 55%, #b45309 100%);
+  color: #071128;
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.28);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+.btn-gold:hover { filter: brightness(1.06); box-shadow: 0 10px 28px rgba(251, 191, 36, 0.42); transform: translateY(-1px); }
+.btn-gold:active { transform: translateY(0px) scale(0.99); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #071128; }
+::-webkit-scrollbar-thumb { background: rgba(251, 191, 36, 0.35); border-radius: 999px; }
+</style>
+</head>
+<body class="font-sans antialiased selection:bg-gold-500/30 selection:text-gold-300">
+
+<!-- Top Navigation -->
+<header id="top-nav" class="sticky top-0 z-40 border-b border-gold-400/15 bg-navy-950/85 backdrop-blur-md">
+  <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+    <button id="brand-home-btn" class="flex items-center gap-2.5 text-left group shrink-0">
+      <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-gold-300 via-gold-500 to-gold-600 text-navy-950 shadow-gold">
+        <i data-lucide="compass" class="h-5 w-5 stroke-[2.4]"></i>
+      </div>
+      <div class="leading-tight">
+        <div class="font-display text-sm sm:text-base font-bold tracking-wider gold-gradient-text">CAMPUS QUEST</div>
+        <div class="text-[11px] text-slate-400 hidden sm:block">Smart College Treasure Hunt</div>
+      </div>
+    </button>
+    <nav id="nav-actions" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto"></nav>
+  </div>
+</header>
+
+<!-- Main Content Root -->
+<main id="app-root" class="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8"></main>
+
+<!-- Toasts -->
+<div id="toast-container" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 flex flex-col gap-2.5 pointer-events-none sm:w-96"></div>
+
+<!-- Modal -->
+<div id="modal-container" class="fixed inset-0 z-50 hidden items-center justify-center bg-navy-950/80 p-4 backdrop-blur-sm"></div>
+
+<script>
+// ============================================================================
+// SMART COLLEGE TREASURE HUNT — CLIENT ENGINE + REAL IMAGE RECOGNITION
+// ============================================================================
+const STORAGE_KEY = 'smart_campus_treasure_hunt_v1';
+
+const DEFAULT_CAMPUS_LOCATIONS = [
+  { id: 'TR-01', name: 'Golden Coffee Compass', location: 'College Canteen', message: 'Every great journey begins over chai and samosas! You spotted the Canteen relic.', points: 100, color: '#f59e0b', accent: '#7c2d12', symbol: 'COFFEE', active: true },
+  { id: 'TR-02', name: 'Ascending Brass Key', location: 'Lift Area', message: 'Going up! This brass key unlocks the next level of campus discovery.', points: 100, color: '#38bdf8', accent: '#0c4a6e', symbol: 'UP', active: true },
+  { id: 'TR-03', name: 'Scroll of Ancient Wisdom', location: 'Library', message: 'Silence reveals the loudest clues. You found the hidden Scholar Scroll!', points: 150, color: '#a78bfa', accent: '#3b0764', symbol: 'BOOK', active: true },
+  { id: 'TR-04', name: 'Chalkboard Cipher Medal', location: 'Classrooms', message: 'First-bench focus pays off! The lecture hall cipher is now yours.', points: 100, color: '#34d399', accent: '#064e3b', symbol: 'STAR', active: true },
+  { id: 'TR-05', name: 'Iron Wheel Medallion', location: 'Parking Area', message: 'Right past the rows of bikes and scooters, you claimed the Iron Wheel!', points: 100, color: '#fb7185', accent: '#881337', symbol: 'WHEEL', active: true },
+  { id: 'TR-06', name: 'Founders Gate Crest', location: 'College Entrance', message: 'Welcome back to the main arch—the ceremonial Crest of the Entrance is unlocked!', points: 120, color: '#facc15', accent: '#713f12', symbol: 'GATE', active: true },
+  { id: 'TR-07', name: 'Spiral Step Token', location: 'Staircases', message: 'You climbed higher than the rest and uncovered the Spiral Step Token!', points: 100, color: '#2dd4bf', accent: '#134e4a', symbol: 'STEPS', active: true },
+  { id: 'TR-08', name: 'Echoing Crown Badge', location: 'Auditorium', message: 'Applause rings across the stage! The Auditorium Crown is in your hands.', points: 150, color: '#f472b6', accent: '#831843', symbol: 'CROWN', active: true },
+  { id: 'TR-09', name: 'Catalyst Crystal Vial', location: 'Laboratories', message: 'Precision, curiosity, and discovery—you synthesized the Catalyst Vial!', points: 150, color: '#60a5fa', accent: '#1e3a8a', symbol: 'FLASK', active: true },
+  { id: 'TR-10', name: 'Sunburst Trophy Relic', location: 'Campus Courtyard', message: 'You explored every corner of the campus and claimed the final Courtyard Relic!', points: 200, color: '#fbbf24', accent: '#78350f', symbol: 'TROPHY', active: true }
+];
+
+// ---------------------------------------------------------------- storage
+function loadStateFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (err) {
+    return null;
+  }
+}
+function saveStateToStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      treasures: state.treasures,
+      users: state.users,
+      discoveries: state.discoveries,
+      adminPasswordHash: state.adminPasswordHash,
+      eventTitle: state.eventTitle,
+      eventStartedAt: state.eventStartedAt
+    }));
+  } catch (err) {
+    // stay in memory
+  }
+}
+
+// Simple deterministic hash for demo local auth (use real auth + backend in production)
+function simpleHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+// ---------------------------------------------------------------- artwork
+function generateMarkerDataUrl(treasure) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 360;
+  canvas.height = 360;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(180, 180, 20, 180, 180, 240);
+  grad.addColorStop(0, treasure.color);
+  grad.addColorStop(0.55, treasure.accent);
+  grad.addColorStop(1, '#040916');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 360, 360);
+
+  const seedInt = parseInt(simpleHash(treasure.id + ':' + treasure.symbol), 16);
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 6; c++) {
+      const bit = (seedInt >> ((r * 6 + c) % 28)) & 1;
+      if (bit && (r === 0 || r === 5 || c === 0 || c === 5)) {
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.fillRect(28 + c * 52, 28 + r * 52, 42, 42);
+      }
+    }
+  }
+  ctx.fillStyle = '#071128';
+  ctx.beginPath();
+  ctx.arc(180, 180, 108, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = treasure.color;
+  ctx.stroke();
+
+  const corners = [[14, 14], [312, 14], [14, 312], [312, 312]];
+  corners.forEach(([x, y], idx) => {
+    ctx.fillStyle = idx === 0 ? '#fde68a' : '#ffffff';
+    ctx.fillRect(x, y, 34, 34);
+    ctx.fillStyle = '#040916';
+    ctx.fillRect(x + 8, y + 8, 18, 18);
+  });
+
+  ctx.fillStyle = treasure.color;
+  ctx.font = '800 54px Cinzel, Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(treasure.id.replace('TR-', ''), 180, 162);
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '700 18px Inter, sans-serif';
+  ctx.fillText(String(treasure.symbol).slice(0, 8), 180, 212);
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.font = '600 12px Inter, sans-serif';
+  ctx.fillText('CAMPUS QUEST MARKER', 180, 240);
+  return canvas.toDataURL('image/png');
+}
+
+function generateTreasureArtUrl(treasure) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 400;
+  canvas.height = 280;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 400, 280);
+  grad.addColorStop(0, '#071128');
+  grad.addColorStop(0.5, treasure.accent);
+  grad.addColorStop(1, '#040916');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 400, 280);
+
+  ctx.save();
+  ctx.translate(200, 130);
+  for (let i = 0; i < 16; i++) {
+    ctx.rotate(Math.PI / 8);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(251, 191, 36, 0.14)' : 'rgba(255,255,255,0.03)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-16, -240);
+    ctx.lineTo(16, -240);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  const halo = ctx.createRadialGradient(200, 128, 12, 200, 128, 92);
+  halo.addColorStop(0, treasure.color + 'cc');
+  halo.addColorStop(0.6, treasure.color + '33');
+  halo.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(200, 128, 92, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#071128';
+  ctx.strokeStyle = treasure.color;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(200, 128, 56, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fef08a';
+  ctx.font = '800 32px Cinzel, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(treasure.id).replace('TR-', '#'), 200, 122);
+  ctx.fillStyle = treasure.color;
+  ctx.font = '700 13px Inter, sans-serif';
+  ctx.fillText('+' + treasure.points + ' PTS', 200, 152);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 20px Cinzel, serif';
+  const nm = String(treasure.name);
+  ctx.fillText(nm.length > 26 ? nm.slice(0, 24) + '…' : nm, 200, 236);
+  return canvas.toDataURL('image/png');
+}
+
+// ============================================================================
+// REAL CLIENT-SIDE IMAGE RECOGNITION (dHash + NCC + colour histogram)
+// ============================================================================
+const fingerprintCache = new Map();
+
+function extractFingerprintFromCanvas(sourceCanvas) {
+  // 1) 17x16 grayscale -> 256-bit dHash
+  const c1 = document.createElement('canvas');
+  c1.width = 17; c1.height = 16;
+  const g1 = c1.getContext('2d', { willReadFrequently: true });
+  g1.drawImage(sourceCanvas, 0, 0, 17, 16);
+  const d1 = g1.getImageData(0, 0, 17, 16).data;
+  const gray = [];
+  for (let i = 0; i < d1.length; i += 4) {
+    gray.push(0.299 * d1[i] + 0.587 * d1[i + 1] + 0.114 * d1[i + 2]);
+  }
+  const dhash = new Uint8Array(256);
+  let idx = 0;
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      dhash[idx++] = gray[y * 17 + x] < gray[y * 17 + x + 1] ? 1 : 0;
+    }
+  }
+
+  // 2) 12x12 normalised luminance vector (for correlation)
+  const c2 = document.createElement('canvas');
+  c2.width = 12; c2.height = 12;
+  const g2 = c2.getContext('2d', { willReadFrequently: true });
+  g2.drawImage(sourceCanvas, 0, 0, 12, 12);
+  const d2 = g2.getImageData(0, 0, 12, 12).data;
+  const vec = new Float32Array(144);
+  let mean = 0;
+  for (let i = 0; i < 144; i++) {
+    const lum = 0.299 * d2[i * 4] + 0.587 * d2[i * 4 + 1] + 0.114 * d2[i * 4 + 2];
+    vec[i] = lum;
+    mean += lum;
+  }
+  mean /= 144;
+  let norm = 0;
+  for (let i = 0; i < 144; i++) {
+    vec[i] -= mean;
+    norm += vec[i] * vec[i];
+  }
+  norm = Math.sqrt(norm) || 1;
+  for (let i = 0; i < 144; i++) vec[i] /= norm;
+
+  // 3) 4x4x4 RGB histogram (64 bins)
+  const c3 = document.createElement('canvas');
+  c3.width = 32; c3.height = 32;
+  const g3 = c3.getContext('2d', { willReadFrequently: true });
+  g3.drawImage(sourceCanvas, 0, 0, 32, 32);
+  const d3 = g3.getImageData(0, 0, 32, 32).data;
+  const hist = new Float32Array(64);
+  for (let i = 0; i < d3.length; i += 4) {
+    const r = Math.min(3, d3[i] >> 6);
+    const g = Math.min(3, d3[i + 1] >> 6);
+    const b = Math.min(3, d3[i + 2] >> 6);
+    hist[r * 16 + g * 4 + b] += 1;
+  }
+  const totalPx = 32 * 32;
+  for (let i = 0; i < 64; i++) hist[i] /= totalPx;
+  return { dhash, vec, hist };
+}
+
+function compareFingerprints(fpA, fpB) {
+  let hashMatches = 0;
+  for (let i = 0; i < 256; i++) {
+    if (fpA.dhash[i] === fpB.dhash[i]) hashMatches++;
+  }
+  const dhashSim = hashMatches / 256;
+  let dot = 0;
+  for (let i = 0; i < 144; i++) dot += fpA.vec[i] * fpB.vec[i];
+  const nccSim = Math.max(0, dot);
+  let histInt = 0;
+  for (let i = 0; i < 64; i++) histInt += Math.min(fpA.hist[i], fpB.hist[i]);
+  return (dhashSim * 0.35) + (nccSim * 0.45) + (histInt * 0.20);
+}
+
+function loadImageElement(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+async function ensureTreasureFingerprint(treasure) {
+  const key = treasure.id + ':' + (treasure.markerDataUrl || '').slice(-32);
+  if (fingerprintCache.has(key)) return fingerprintCache.get(key);
+  const img = await loadImageElement(treasure.markerDataUrl);
+  const c = document.createElement('canvas');
+  c.width = 240; c.height = 240;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0, 240, 240);
+  const fp = extractFingerprintFromCanvas(c);
+  fingerprintCache.set(key, fp);
+  return fp;
+}
+
+async function matchCanvasAgainstTreasures(probeCanvas, threshold = 0.72) {
+  const active = state.treasures.filter(t => t.active && t.markerDataUrl);
+  if (!active.length) return { matched: null, score: 0 };
+
+  const probes = [extractFingerprintFromCanvas(probeCanvas)];
+  const minSide = Math.min(probeCanvas.width, probeCanvas.height);
+  if (minSide >= 64) {
+    const roi = document.createElement('canvas');
+    roi.width = 240; roi.height = 240;
+    const rctx = roi.getContext('2d');
+    const cropSize = minSide * 0.68;
+    const sx = (probeCanvas.width - cropSize) / 2;
+    const sy = (probeCanvas.height - cropSize) / 2;
+    rctx.drawImage(probeCanvas, sx, sy, cropSize, cropSize, 0, 0, 240, 240);
+    probes.push(extractFingerprintFromCanvas(roi));
+  }
+
+  let bestTreasure = null;
+  let bestScore = 0;
+  for (const t of active) {
+    try {
+      const tfp = await ensureTreasureFingerprint(t);
+      for (const pfp of probes) {
+        const s = compareFingerprints(pfp, tfp);
+        if (s > bestScore) {
+          bestScore = s;
+          bestTreasure = t;
+        }
+      }
+    } catch (err) {
+      // ignore corrupt image
+    }
+  }
+  return { matched: bestScore >= threshold ? bestTreasure : null, score: bestScore };
+}
+
+// ---------------------------------------------------------------- audio
+let audioCtx = null;
+function playChime(type = 'found') {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const notes = type === 'winner'
+      ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+      : type === 'found'
+        ? [523.25, 659.25, 783.99]
+        : [220, 185];
+    notes.forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type === 'miss' ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+      gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+      gain.gain.exponentialRampToValueAtTime(type === 'miss' ? 0.05 : 0.14, now + idx * 0.11 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + (type === 'winner' ? 0.48 : 0.3));
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + idx * 0.11);
+      osc.stop(now + idx * 0.11 + 0.52);
+    });
+  } catch (e) {}
+}
+
+// ============================================================================
+// APPLICATION STATE
+// ============================================================================
+const state = {
+  view: 'auth', // auth | dashboard | scanner | leaderboard | discoveries | winner | admin-login | admin
+  authTab: 'login',
+  adminTab: 'treasures',
+  currentUser: null,
+  adminAuthed: false,
+  treasures: [],
+  users: [],
+  discoveries: [],
+  adminPasswordHash: simpleHash('admin123'),
+  eventTitle: 'Annual Campus Treasure Hunt 2026',
+  eventStartedAt: new Date().toISOString(),
+  stream: null,
+  facingMode: 'environment',
+  scanInterval: null,
+  isScanning: false,
+  lastMissToastAt: 0,
+  cameraError: null,
+  lastMatchScore: 0
+};
+
+function buildDefaultTreasures() {
+  return DEFAULT_CAMPUS_LOCATIONS.map(item => ({
+    id: item.id,
+    name: item.name,
+    location: item.location,
+    message: item.message,
+    points: item.points,
+    active: item.active,
+    markerDataUrl: generateMarkerDataUrl(item),
+    treasureImageUrl: generateTreasureArtUrl(item),
+    createdAt: new Date().toISOString()
+  }));
+}
+
+function seedInitialState() {
+  const saved = loadStateFromStorage();
+  if (saved && Array.isArray(saved.treasures) && saved.treasures.length > 0) {
+    state.treasures = saved.treasures;
+    state.users = Array.isArray(saved.users) ? saved.users : [];
+    state.discoveries = Array.isArray(saved.discoveries) ? saved.discoveries : [];
+    state.adminPasswordHash = saved.adminPasswordHash || simpleHash('admin123');
+    state.eventTitle = saved.eventTitle || 'Annual Campus Treasure Hunt 2026';
+    state.eventStartedAt = saved.eventStartedAt || new Date().toISOString();
+  } else {
+    state.treasures = buildDefaultTreasures();
+    state.users = [];
+    state.discoveries = [];
+    saveStateToStorage();
+  }
+}
+
+// ============================================================================
+// SCORING, RANKING & CLAIM LOGIC
+// ============================================================================
+function getActiveTreasures() {
+  return state.treasures.filter(t => t.active);
+}
+function getUserDiscoveries(userId) {
+  return state.discoveries
+    .filter(d => d.userId === userId)
+    .sort((a, b) => new Date(b.discoveredAt) - new Date(a.discoveredAt));
+}
+function getUserStats(userId) {
+  const activeIds = new Set(getActiveTreasures().map(t => t.id));
+  const userDiscs = getUserDiscoveries(userId);
+  const uniqueActiveFound = userDiscs.filter(d => activeIds.has(d.treasureId));
+  const totalPoints = userDiscs.reduce((sum, d) => sum + Number(d.points || 0), 0);
+  const user = state.users.find(u => u.id === userId);
+  const startMs = user ? new Date(user.createdAt).getTime() : Date.now();
+  const totalActive = activeIds.size;
+  const completedAll = totalActive > 0 && uniqueActiveFound.length >= totalActive;
+  let completionTimeMs = null;
+  let completionAt = null;
+  if (completedAll && uniqueActiveFound.length > 0) {
+    const latestMs = Math.max(...uniqueActiveFound.map(d => new Date(d.discoveredAt).getTime()));
+    completionAt = new Date(latestMs).toISOString();
+    completionTimeMs = Math.max(1000, latestMs - startMs);
+  }
+  return {
+    foundCount: uniqueActiveFound.length,
+    totalActive,
+    totalPoints,
+    completedAll,
+    completionTimeMs,
+    completionAt,
+    discoveries: userDiscs
+  };
+}
+function formatDuration(ms) {
+  if (!ms && ms !== 0) return 'In progress';
+  const totalSec = Math.floor(ms / 1000);
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (hrs > 0) return `${hrs}h ${mins}m ${secs}s`;
+  if (mins > 0) return `${mins}m ${secs}s`;
+  return `${secs}s`;
+}
+function getLeaderboard() {
+  return state.users
+    .map(u => {
+      const stats = getUserStats(u.id);
+      return {
+        userId: u.id,
+        name: u.name,
+        email: u.email,
+        foundCount: stats.foundCount,
+        totalActive: stats.totalActive,
+        totalPoints: stats.totalPoints,
+        completedAll: stats.completedAll,
+        completionTimeMs: stats.completionTimeMs,
+        completionAt: stats.completionAt
+      };
+    })
+    .sort((a, b) => {
+      if (b.foundCount !== a.foundCount) return b.foundCount - a.foundCount;
+      if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+      if (a.completionTimeMs !== null && b.completionTimeMs !== null) {
+        return a.completionTimeMs - b.completionTimeMs;
+      }
+      if (a.completionTimeMs !== null) return -1;
+      if (b.completionTimeMs !== null) return 1;
+      return a.name.localeCompare(b.name);
+    });
+}
+function verifyAndClaimTreasure(userId, treasureId) {
+  const user = state.users.find(u => u.id === userId);
+  if (!user) return { ok: false, reason: 'Please log in as a student first.' };
+  const treasure = state.treasures.find(t => t.id === treasureId && t.active);
+  if (!treasure) return { ok: false, reason: 'No treasure found here. Keep exploring!' };
+  const exists = state.discoveries.some(d => d.userId === userId && d.treasureId === treasureId);
+  if (exists) {
+    return { ok: false, duplicate: true, treasure, reason: `You already claimed "${treasure.name}". Keep exploring for the rest!` };
+  }
+  const record = {
+    userId,
+    treasureId: treasure.id,
+    points: Number(treasure.points),
+    discoveredAt: new Date().toISOString()
+  };
+  state.discoveries.push(record);
+  saveStateToStorage();
+  const stats = getUserStats(userId);
+  return { ok: true, treasure, record, completedAll: stats.completedAll, stats };
+}
+
+// ============================================================================
+// UI HELPERS
+// ============================================================================
+function esc(str) {
+  return String(str ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toast-container');
+  const colors = {
+    success: 'border-emerald-400/50 bg-emerald-950/90 text-emerald-100',
+    error: 'border-rose-400/50 bg-rose-950/90 text-rose-100',
+    gold: 'border-gold-400/60 bg-navy-900/95 text-gold-200',
+    info: 'border-sky-400/40 bg-navy-900/95 text-slate-100'
+  };
+  const el = document.createElement('div');
+  el.className = `pointer-events-auto rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(8px)';
+    setTimeout(() => el.remove(), 300);
+  }, 3600);
+}
+function openModal(html) {
+  const m = document.getElementById('modal-container');
+  m.innerHTML = html;
+  m.classList.remove('hidden');
+  m.classList.add('flex');
+  refreshIcons();
+}
+function closeModal() {
+  const m = document.getElementById('modal-container');
+  m.classList.add('hidden');
+  m.classList.remove('flex');
+  m.innerHTML = '';
+}
+function refreshIcons() {
+  if (window.lucide && typeof window.lucide.createIcons === 'function') {
+    window.lucide.createIcons();
+  }
+}
+function fireConfetti(big = false) {
+  if (typeof window.confetti !== 'function') return;
+  if (big) {
+    const end = Date.now() + 2600;
+    const frame = () => {
+      window.confetti({ particleCount: 6, angle: 60, spread: 58, origin: { x: 0 }, colors: ['#fbbf24', '#fde68a', '#38bdf8', '#34d399'] });
+      window.confetti({ particleCount: 6, angle: 120, spread: 58, origin: { x: 1 }, colors: ['#fbbf24', '#fde68a', '#f472b6', '#a78bfa'] });
+      if (Date.now() < end) requestAnimationFrame(frame);
+    };
+    frame();
+  } else {
+    window.confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 }, colors: ['#fbbf24', '#fde68a', '#f59e0b', '#34d399'] });
+  }
+}
+
+// ============================================================================
+// CAMERA LIFECYCLE
+// ============================================================================
+function stopCamera() {
+  if (state.scanInterval) {
+    clearInterval(state.scanInterval);
+    state.scanInterval = null;
+  }
+  if (state.stream) {
+    state.stream.getTracks().forEach(track => track.stop());
+    state.stream = null;
+  }
+  state.isScanning = false;
+}
+
+async function startCamera() {
+  stopCamera();
+  state.cameraError = null;
+  const video = document.getElementById('scanner-video');
+  const statusEl = document.getElementById('scanner-status');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    state.cameraError = 'Camera API is unavailable on this browser or requires HTTPS. You can still scan a marker image below.';
+    renderScanner();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: state.facingMode }, width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false
+    });
+    state.stream = stream;
+    if (video) {
+      video.srcObject = stream;
+      await video.play();
+    }
+    state.isScanning = true;
+    if (statusEl) statusEl.textContent = 'Live camera active — point at a campus treasure marker.';
+    startRecognitionLoop();
+  } catch (err) {
+    if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+      state.cameraError = 'Camera permission denied. Allow camera access in your browser settings, or upload a photo of the marker to scan.';
+    } else {
+      state.cameraError = 'Could not access the camera on this device. Use the "Scan Marker Photo" option below to test image recognition.';
+    }
+    renderScanner();
+  }
+}
+
+let recognitionBusy = false;
+function startRecognitionLoop() {
+  if (state.scanInterval) clearInterval(state.scanInterval);
+  const captureCanvas = document.createElement('canvas');
+  captureCanvas.width = 240;
+  captureCanvas.height = 240;
+  const cctx = captureCanvas.getContext('2d', { willReadFrequently: true });
+  state.scanInterval = setInterval(async () => {
+    if (recognitionBusy || state.view !== 'scanner' || !state.isScanning) return;
+    const video = document.getElementById('scanner-video');
+    if (!video || video.readyState < 2) return;
+    recognitionBusy = true;
+    try {
+      const vw = video.videoWidth || 640;
+      const vh = video.videoHeight || 480;
+      const side = Math.min(vw, vh);
+      cctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, 240, 240);
+      const res = await matchCanvasAgainstTreasures(captureCanvas, 0.74);
+      state.lastMatchScore = res.score;
+      const confEl = document.getElementById('scanner-confidence');
+      if (confEl) confEl.textContent = `Match signal: ${Math.round(res.score * 100)}%`;
+      if (res.matched) handleScanResult(res.matched, res.score);
+    } catch (err) {
+      // ignore single frame error
+    } finally {
+      recognitionBusy = false;
+    }
+  }, 650);
+}
+
+function handleScanResult(treasure, score) {
+  if (!state.currentUser) return;
+  const claim = verifyAndClaimTreasure(state.currentUser.id, treasure.id);
+  if (claim.ok) {
+    stopCamera();
+    playChime(claim.completedAll ? 'winner' : 'found');
+    fireConfetti(claim.completedAll);
+    openTreasureFoundModal(claim.treasure, claim.completedAll, score);
+  } else if (claim.duplicate) {
+    const now = Date.now();
+    if (now - state.lastMissToastAt > 3500) {
+      state.lastMissToastAt = now;
+      showToast(claim.reason, 'gold');
+    }
+  }
+}
+
+async function handlePhotoUploadScan(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImageElement(url);
+    const c = document.createElement('canvas');
+    c.width = 240; c.height = 240;
+    c.getContext('2d').drawImage(img, 0, 0, 240, 240);
+    const res = await matchCanvasAgainstTreasures(c, 0.70);
+    state.lastMatchScore = res.score;
+    const confEl = document.getElementById('scanner-confidence');
+    if (confEl) confEl.textContent = `Match signal: ${Math.round(res.score * 100)}%`;
+    if (res.matched) {
+      handleScanResult(res.matched, res.score);
+    } else {
+      playChime('miss');
+      openNoTreasureModal(res.score);
+    }
+  } catch (err) {
+    showToast('Could not read the uploaded image file.', 'error');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// ============================================================================
+// MODALS
+// ============================================================================
+function openTreasureFoundModal(treasure, completedAll, score) {
+  openModal(`
+    <div class="glass-card relative w-full max-w-md rounded-3xl p-6 text-center shadow-gold-lg">
+      <div class="mx-auto mb-3 inline-flex items-center gap-1.5 rounded-full bg-gold-500/20 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-gold-300 border border-gold-400/30">
+        <i data-lucide="sparkles" class="h-3.5 w-3.5"></i> Match ${Math.round(score * 100)}%
+      </div>
+      <h2 class="font-display text-2xl sm:text-3xl font-extrabold gold-gradient-text">🎉 TREASURE FOUND!</h2>
+      <p class="mt-1 text-sm text-emerald-300 font-medium">You discovered a hidden treasure!</p>
+      <div class="mt-4 overflow-hidden rounded-2xl border border-gold-400/30 bg-navy-950">
+        <img src="${esc(treasure.treasureImageUrl)}" alt="${esc(treasure.name)}" class="w-full h-44 object-cover" />
+      </div>
+      <h3 class="mt-4 text-xl font-bold text-white">${esc(treasure.name)}</h3>
+      <p class="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-gold-300">
+        <i data-lucide="map-pin" class="h-3.5 w-3.5"></i> ${esc(treasure.location)}
+      </p>
+      <p class="mt-3 text-sm text-slate-300 leading-relaxed">${esc(treasure.message)}</p>
+      <div class="mt-4 rounded-xl bg-gold-500/15 border border-gold-400/30 py-2.5 px-4 font-bold text-gold-300 text-lg">
+        +${esc(treasure.points)} Points Awarded!
+      </div>
+      <div class="mt-5 flex flex-col sm:flex-row gap-2.5">
+        ${completedAll ? `
+          <button id="modal-go-winner" class="btn-gold flex-1 rounded-xl py-3 px-4 font-bold text-sm">View Winner Trophy 🏆</button>
+        ` : `
+          <button id="modal-scan-next" class="btn-gold flex-1 rounded-xl py-3 px-4 font-bold text-sm">Continue Exploring</button>
+        `}
+        <button id="modal-go-dash" class="flex-1 rounded-xl border border-slate-600/70 bg-navy-800/80 py-3 px-4 font-semibold text-sm text-slate-200 hover:bg-navy-700">Dashboard</button>
+      </div>
+    </div>
+  `);
+  const winBtn = document.getElementById('modal-go-winner');
+  if (winBtn) winBtn.addEventListener('click', () => { closeModal(); navigate('winner'); });
+  const nextBtn = document.getElementById('modal-scan-next');
+  if (nextBtn) nextBtn.addEventListener('click', () => { closeModal(); navigate('scanner'); });
+  document.getElementById('modal-go-dash').addEventListener('click', () => { closeModal(); navigate('dashboard'); });
+}
+
+function openNoTreasureModal(score) {
+  openModal(`
+    <div class="glass-card w-full max-w-sm rounded-3xl p-6 text-center shadow-2xl">
+      <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-rose-500/15 border border-rose-400/30 text-rose-300">
+        <i data-lucide="search-x" class="h-7 w-7"></i>
+      </div>
+      <h3 class="text-lg font-bold text-white">No treasure found here. Keep exploring!</h3>
+      <p class="mt-2 text-sm text-slate-400">The scanned image did not match any active campus marker (best signal: ${Math.round(score * 100)}%). Center a registered treasure marker inside the frame and try again.</p>
+      <button id="modal-close-miss" class="btn-gold mt-5 w-full rounded-xl py-2.5 font-bold text-sm">Try Again</button>
+    </div>
+  `);
+  document.getElementById('modal-close-miss').addEventListener('click', closeModal);
+}
+
+function openTreasureEditorModal(treasure = null) {
+  const isEdit = Boolean(treasure);
+  const t = treasure || {
+    id: 'TR-' + String(state.treasures.length + 1).padStart(2, '0'),
+    name: '',
+    location: '',
+    message: '',
+    points: 100,
+    active: true,
+    markerDataUrl: '',
+    treasureImageUrl: ''
+  };
+  openModal(`
+    <div class="glass-card w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-display text-lg font-bold gold-gradient-text">${isEdit ? 'Edit Treasure' : 'Add New Treasure'}</h3>
+        <button id="close-editor-btn" class="rounded-lg p-1.5 text-slate-400 hover:bg-navy-800 hover:text-white">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <form id="treasure-form" class="space-y-3.5 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Unique Treasure ID</label>
+            <input name="id" required ${isEdit ? 'readonly' : ''} value="${esc(t.id)}" class="w-full rounded-xl border border-slate-700 bg-navy-950/90 px-3 py-2 text-white ${isEdit ? 'opacity-65' : ''}" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Points Awarded</label>
+            <input name="points" type="number" min="10" max="5000" required value="${esc(t.points)}" class="w-full rounded-xl border border-slate-700 bg-navy-950/90 px-3 py-2 text-white" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Treasure Name</label>
+          <input name="name" required value="${esc(t.name)}" placeholder="e.g., Golden Coffee Compass" class="w-full rounded-xl border border-slate-700 bg-navy-950/90 px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Campus Location Name (hidden from students)</label>
+          <input name="location" required value="${esc(t.location)}" placeholder="e.g., College Canteen" class="w-full rounded-xl border border-slate-700 bg-navy-950/90 px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Hidden Treasure Message</label>
+          <textarea name="message" rows="2" required placeholder="Congratulations message shown on discovery..." class="w-full rounded-xl border border-slate-700 bg-navy-950/90 px-3 py-2 text-white">${esc(t.message)}</textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-xl border border-slate-700/80 bg-navy-950/60 p-3">
+            <label class="block text-xs font-medium text-gold-300 mb-1">Recognition Marker Image</label>
+            <input id="marker-file-input" type="file" accept="image/*" class="w-full text-xs text-slate-300" />
+            <div class="mt-2 text-[11px] text-slate-400">Upload a photo/marker to register in image recognition.</div>
+          </div>
+          <div class="rounded-xl border border-slate-700/80 bg-navy-950/60 p-3">
+            <label class="block text-xs font-medium text-sky-300 mb-1">Treasure Reward Image</label>
+            <input id="art-file-input" type="file" accept="image/*" class="w-full text-xs text-slate-300" />
+            <div class="mt-2 text-[11px] text-slate-400">Displayed to students only after discovery.</div>
+          </div>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+          <input type="checkbox" name="active" ${t.active ? 'checked' : ''} class="h-4 w-4 accent-amber-500" />
+          Active (visible to scanner recognition engine)
+        </label>
+        <div class="flex gap-2.5 pt-2">
+          <button type="submit" class="btn-gold flex-1 rounded-xl py-2.5 font-bold">${isEdit ? 'Save Changes' : 'Register Treasure'}</button>
+          <button type="button" id="cancel-editor-btn" class="rounded-xl border border-slate-600 px-4 py-2.5 text-slate-300 hover:bg-navy-800">Cancel</button>
+        </div>
+      </form>
+    </div>
+  `);
+  document.getElementById('close-editor-btn').addEventListener('click', closeModal);
+  document.getElementById('cancel-editor-btn').addEventListener('click', closeModal);
+
+  let uploadedMarker = t.markerDataUrl;
+  let uploadedArt = t.treasureImageUrl;
+  document.getElementById('marker-file-input').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { uploadedMarker = r.result; showToast('Marker image loaded & ready to register.', 'info'); };
+    r.readAsDataURL(f);
+  });
+  document.getElementById('art-file-input').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { uploadedArt = r.result; showToast('Reward image loaded.', 'info'); };
+    r.readAsDataURL(f);
+  });
+  document.getElementById('treasure-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const id = String(fd.get('id')).trim().toUpperCase();
+    const name = String(fd.get('name')).trim();
+    const location = String(fd.get('location')).trim();
+    const message = String(fd.get('message')).trim();
+    const points = Math.max(10, Number(fd.get('points')) || 100);
+    const active = fd.get('active') === 'on';
+    if (!isEdit && state.treasures.some(x => x.id === id)) {
+      showToast(`Treasure ID "${id}" already exists.`, 'error');
+      return;
+    }
+    const paletteItem = { id, name, location, points, color: '#fbbf24', accent: '#78350f', symbol: name.slice(0, 6).toUpperCase() || 'QUEST' };
+    const finalMarker = uploadedMarker || generateMarkerDataUrl(paletteItem);
+    const finalArt = uploadedArt || generateTreasureArtUrl(paletteItem);
+    if (isEdit) {
+      const idx = state.treasures.findIndex(x => x.id === id);
+      if (idx >= 0) {
+        state.treasures[idx] = { ...state.treasures[idx], name, location, message, points, active, markerDataUrl: finalMarker, treasureImageUrl: finalArt };
+      }
+      showToast(`Updated "${name}". Changes are live immediately.`, 'success');
+    } else {
+      state.treasures.push({ id, name, location, message, points, active, markerDataUrl: finalMarker, treasureImageUrl: finalArt, createdAt: new Date().toISOString() });
+      showToast(`Registered new treasure "${name}".`, 'success');
+    }
+    fingerprintCache.clear();
+    saveStateToStorage();
+    closeModal();
+    render();
+  });
+}
+
+// ============================================================================
+// NAVIGATION & RENDER DISPATCHER
+// ============================================================================
+function navigate(nextView) {
+  if (state.view === 'scanner' && nextView !== 'scanner') stopCamera();
+  if (['dashboard', 'scanner', 'discoveries', 'winner'].includes(nextView) && !state.currentUser) {
+    state.view = 'auth';
+  } else if (nextView === 'admin' && !state.adminAuthed) {
+    state.view = 'admin-login';
+  } else {
+    state.view = nextView;
+  }
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderNav() {
+  const nav = document.getElementById('nav-actions');
+  const items = [];
+  if (state.currentUser) {
+    items.push({ label: 'Dashboard', view: 'dashboard', icon: 'layout-dashboard' });
+    items.push({ label: 'Scan', view: 'scanner', icon: 'scan-line' });
+    items.push({ label: 'Rankings', view: 'leaderboard', icon: 'trophy' });
+    items.push({ label: 'Admin', view: state.adminAuthed ? 'admin' : 'admin-login', icon: 'shield' });
+  } else {
+    items.push({ label: 'Student Login', view: 'auth', icon: 'user' });
+    items.push({ label: 'Rankings', view: 'leaderboard', icon: 'trophy' });
+    items.push({ label: 'Admin Panel', view: state.adminAuthed ? 'admin' : 'admin-login', icon: 'shield' });
+  }
+  nav.innerHTML = items.map(it => {
+    const active = state.view === it.view;
+    return `<button data-nav="${it.view}" class="flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs sm:text-sm font-medium transition ${
+      active ? 'bg-gold-500/20 text-gold-300 border border-gold-400/40' : 'text-slate-300 hover:bg-navy-800/80 hover:text-white border border-transparent'
+    }"><i data-lucide="${it.icon}" class="h-4 w-4"></i><span>${it.label}</span></button>`;
+  }).join('') + (state.currentUser ? `
+    <button id="logout-btn" class="ml-1 flex items-center gap-1 rounded-xl border border-slate-700 px-2.5 py-2 text-xs text-slate-300 hover:bg-rose-950/50 hover:text-rose-200 hover:border-rose-500/40" title="Log out">
+      <i data-lucide="log-out" class="h-4 w-4"></i>
+    </button>
+  ` : '');
+  nav.querySelectorAll('[data-nav]').forEach(btn => {
+    btn.addEventListener('click', () => navigate(btn.dataset.nav));
+  });
+  const lo = document.getElementById('logout-btn');
+  if (lo) lo.addEventListener('click', () => {
+    stopCamera();
+    state.currentUser = null;
+    showToast('Logged out successfully.', 'info');
+    navigate('auth');
+  });
+}
+
+function render() {
+  renderNav();
+  switch (state.view) {
+    case 'auth': renderAuth(); break;
+    case 'dashboard': renderDashboard(); break;
+    case 'scanner': renderScanner(); break;
+    case 'leaderboard': renderLeaderboard(); break;
+    case 'discoveries': renderDiscoveries(); break;
+    case 'winner': renderWinner(); break;
+    case 'admin-login': renderAdminLogin(); break;
+    case 'admin': renderAdmin(); break;
+    default: renderAuth();
+  }
+  refreshIcons();
+}
+
+// ============================================================================
+// VIEW: STUDENT AUTH
+// ============================================================================
+function renderAuth() {
+  const root = document.getElementById('app-root');
+  const isReg = state.authTab === 'register';
+  const activeCount = getActiveTreasures().length;
+  root.innerHTML = `
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center py-2 sm:py-6">
+      <div class="lg:col-span-6 space-y-5">
+        <div class="inline-flex items-center gap-2 rounded-full border border-gold-400/30 bg-gold-500/10 px-3.5 py-1.5 text-xs font-semibold text-gold-300">
+          <i data-lucide="sparkles" class="h-3.5 w-3.5"></i> ${esc(state.eventTitle)}
+        </div>
+        <h1 class="font-display text-3xl sm:text-5xl font-extrabold leading-tight tracking-wide text-white">
+          Unlock <span class="gold-gradient-text">${activeCount} Hidden Treasures</span> Across Campus
+        </h1>
+        <p class="text-slate-300 text-sm sm:text-base leading-relaxed max-w-xl">
+          Explore the canteen, library, classrooms, auditorium, labs, and more with your mobile camera. Scan real visual markers to claim points, climb the live leaderboard, and become a campus treasure hunt champion.
+        </p>
+        <div class="grid grid-cols-3 gap-3 pt-2 max-w-md">
+          <div class="glass-card-subtle rounded-2xl p-3.5 text-center">
+            <div class="font-display text-2xl font-bold text-gold-300">${activeCount}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Active Relics</div>
+          </div>
+          <div class="glass-card-subtle rounded-2xl p-3.5 text-center">
+            <div class="font-display text-2xl font-bold text-sky-300">${state.users.length}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Explorers</div>
+          </div>
+          <div class="glass-card-subtle rounded-2xl p-3.5 text-center">
+            <div class="font-display text-2xl font-bold text-emerald-300">${state.discoveries.length}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Verified Claims</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-6">
+        <div class="glass-card mx-auto max-w-md rounded-3xl p-6 sm:p-8 shadow-gold">
+          <div class="flex rounded-2xl bg-navy-950/90 p-1 border border-slate-800 mb-6">
+            <button id="tab-login" class="flex-1 rounded-xl py-2.5 text-sm font-semibold transition ${!isReg ? 'bg-gold-500 text-navy-950 shadow' : 'text-slate-300 hover:text-white'}">Student Login</button>
+            <button id="tab-register" class="flex-1 rounded-xl py-2.5 text-sm font-semibold transition ${isReg ? 'bg-gold-500 text-navy-950 shadow' : 'text-slate-300 hover:text-white'}">Create Account</button>
+          </div>
+          <form id="auth-form" class="space-y-4">
+            ${isReg ? `
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1.5">Student Name</label>
+              <input name="name" type="text" required placeholder="e.g., Aarav Deshmukh" class="w-full rounded-xl border border-slate-700 bg-navy-950/85 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-gold-400 focus:outline-none" />
+            </div>` : ''}
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1.5">College Email ID</label>
+              <input name="email" type="email" required placeholder="student@college.edu" class="w-full rounded-xl border border-slate-700 bg-navy-950/85 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-gold-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+              <input name="password" type="password" required minlength="4" placeholder="Enter your password" class="w-full rounded-xl border border-slate-700 bg-navy-950/85 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-gold-400 focus:outline-none" />
+            </div>
+            <button type="submit" class="btn-gold w-full rounded-xl py-3.5 text-sm font-bold tracking-wide">
+              ${isReg ? 'Create Student Account & Start' : 'Login to Treasure Hunt'}
+            </button>
+          </form>
+          <p class="mt-4 text-center text-[11px] text-slate-400">
+            ${isReg ? 'Already registered? Switch to Student Login above.' : 'New explorer? Tap Create Account to join the campus quest.'}
+          </p>
+          <div class="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+            <span>Event Organizer?</span>
+            <button id="goto-admin-link" class="font-semibold text-gold-300 hover:text-gold-200 underline underline-offset-4">Open Admin Panel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('tab-login').addEventListener('click', () => { state.authTab = 'login'; renderAuth(); refreshIcons(); });
+  document.getElementById('tab-register').addEventListener('click', () => { state.authTab = 'register'; renderAuth(); refreshIcons(); });
+  document.getElementById('goto-admin-link').addEventListener('click', () => navigate(state.adminAuthed ? 'admin' : 'admin-login'));
+
+  document.getElementById('auth-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const name = String(fd.get('name') || '').trim();
+    const email = String(fd.get('email')).trim().toLowerCase();
+    const passHash = simpleHash(String(fd.get('password')));
+    if (isReg) {
+      if (state.users.some(u => u.email === email)) {
+        showToast('An account with this college email already exists. Please log in.', 'error');
+        return;
+      }
+      const newUser = {
+        id: 'STU-' + Date.now().toString(36).toUpperCase(),
+        name,
+        email,
+        passwordHash: passHash,
+        createdAt: new Date().toISOString()
+      };
+      state.users.push(newUser);
+      state.currentUser = newUser;
+      saveStateToStorage();
+      showToast(`Welcome aboard, ${name}! Let the hunt begin.`, 'gold');
+      navigate('dashboard');
+    } else {
+      const existing = state.users.find(u => u.email === email);
+      if (!existing || existing.passwordHash !== passHash) {
+        showToast('Invalid email or password. Create an account if you are new.', 'error');
+        return;
+      }
+      state.currentUser = existing;
+      showToast(`Welcome back, ${existing.name}!`, 'success');
+      navigate('dashboard');
+    }
+  });
+}
+
+// ============================================================================
+// VIEW: STUDENT DASHBOARD
+// ============================================================================
+function renderDashboard() {
+  const root = document.getElementById('app-root');
+  const user = state.currentUser;
+  const stats = getUserStats(user.id);
+  const pct = stats.totalActive ? Math.round((stats.foundCount / stats.totalActive) * 100) : 0;
+  const board = getLeaderboard();
+  const myRank = board.findIndex(r => r.userId === user.id) + 1;
+  const foundSet = new Set(stats.discoveries.map(d => d.treasureId));
+  const activeTreasures = getActiveTreasures();
+  root.innerHTML = `
+    <div class="space-y-6">
+      <section class="glass-card rounded-3xl p-6 sm:p-8 shadow-gold relative overflow-hidden">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div>
+            <div class="inline-flex items-center gap-1.5 rounded-full bg-gold-500/15 border border-gold-400/30 px-3 py-1 text-xs font-semibold text-gold-300">
+              <i data-lucide="award" class="h-3.5 w-3.5"></i> Rank #${myRank || '—'} of ${board.length || 1}
+            </div>
+            <h1 class="mt-3 font-display text-2xl sm:text-4xl font-extrabold text-white">
+              Welcome, <span class="gold-gradient-text">${esc(user.name)}</span>
+            </h1>
+            <p class="mt-1.5 text-sm text-slate-300">
+              ${stats.completedAll
+                ? 'You have discovered every active treasure on campus! Claim your winner screen below.'
+                : `Explore campus locations and scan hidden markers with your camera to unlock all ${stats.totalActive} treasures.`}
+            </p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3 shrink-0">
+            ${stats.completedAll ? `
+              <button id="dash-winner-btn" class="btn-gold rounded-2xl px-6 py-4 font-bold text-sm flex items-center justify-center gap-2 pulse-ring">
+                <i data-lucide="trophy" class="h-5 w-5"></i> View Winner Screen
+              </button>
+            ` : ''}
+            <button id="dash-start-btn" class="btn-gold rounded-2xl px-7 py-4 font-bold text-sm sm:text-base flex items-center justify-center gap-2 ${stats.completedAll ? '' : 'pulse-ring'}">
+              <i data-lucide="camera" class="h-5 w-5"></i> Start Treasure Hunt
+            </button>
+          </div>
+        </div>
+        <div class="mt-7">
+          <div class="flex items-center justify-between text-xs sm:text-sm mb-2">
+            <span class="font-semibold text-slate-200">Quest Progress</span>
+            <span class="font-bold text-gold-300">${stats.foundCount} / ${stats.totalActive} Treasures (${pct}%)</span>
+          </div>
+          <div class="h-3.5 w-full rounded-full bg-navy-950/90 border border-slate-700/70 overflow-hidden">
+            <div class="h-full rounded-full bg-gradient-to-r from-gold-600 via-gold-400 to-gold-300 transition-all duration-700" style="width:${pct}%"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="glass-card-subtle rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center gap-2 text-xs text-slate-400"><i data-lucide="gem" class="h-4 w-4 text-gold-400"></i> Discovered</div>
+          <div class="mt-2 font-display text-2xl sm:text-3xl font-bold text-white">${stats.foundCount}<span class="text-base text-slate-400">/${stats.totalActive}</span></div>
+        </div>
+        <div class="glass-card-subtle rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center gap-2 text-xs text-slate-400"><i data-lucide="zap" class="h-4 w-4 text-amber-400"></i> Total Points</div>
+          <div class="mt-2 font-display text-2xl sm:text-3xl font-bold gold-gradient-text">${stats.totalPoints}</div>
+        </div>
+        <div class="glass-card-subtle rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center gap-2 text-xs text-slate-400"><i data-lucide="trophy" class="h-4 w-4 text-sky-400"></i> Current Rank</div>
+          <div class="mt-2 font-display text-2xl sm:text-3xl font-bold text-sky-300">#${myRank || 1}</div>
+        </div>
+        <div class="glass-card-subtle rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center gap-2 text-xs text-slate-400"><i data-lucide="lock" class="h-4 w-4 text-emerald-400"></i> Remaining</div>
+          <div class="mt-2 font-display text-2xl sm:text-3xl font-bold text-emerald-300">${Math.max(0, stats.totalActive - stats.foundCount)}</div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-8 glass-card rounded-3xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="font-display text-lg font-bold text-white">My Discoveries</h2>
+              <p class="text-xs text-slate-400">Undiscovered locations and images stay locked until you scan them.</p>
+            </div>
+            <button id="dash-view-disc" class="text-xs font-semibold text-gold-300 hover:text-gold-200">View All →</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            ${activeTreasures.map((t, idx) => {
+              const found = foundSet.has(t.id);
+              return found ? `
+                <div class="rounded-2xl border border-gold-400/40 bg-navy-900/90 p-2 text-center shadow-gold">
+                  <img src="${esc(t.treasureImageUrl)}" alt="${esc(t.name)}" class="h-16 w-full object-cover rounded-xl mb-1.5" />
+                  <div class="text-[11px] font-bold text-gold-300 truncate">${esc(t.name)}</div>
+                  <div class="text-[10px] text-emerald-300 truncate">${esc(t.location)}</div>
+                </div>
+              ` : `
+                <div class="rounded-2xl border border-slate-700/70 bg-navy-950/80 p-3 flex flex-col items-center justify-center text-center min-h-[118px]">
+                  <div class="h-10 w-10 rounded-full bg-slate-800/90 flex items-center justify-center text-slate-500 mb-2">
+                    <i data-lucide="lock" class="h-4 w-4"></i>
+                  </div>
+                  <div class="text-[11px] font-semibold text-slate-400">Mystery Relic #${idx + 1}</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">Location Hidden</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 glass-card rounded-3xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-display text-lg font-bold text-white">Leaderboard</h2>
+            <button id="dash-view-lb" class="text-xs font-semibold text-gold-300 hover:text-gold-200">Full Board →</button>
+          </div>
+          <div class="space-y-2.5">
+            ${board.slice(0, 6).map((r, i) => `
+              <div class="flex items-center justify-between rounded-xl px-3 py-2.5 border ${r.userId === user.id ? 'border-gold-400/50 bg-gold-500/10' : 'border-slate-800 bg-navy-950/65'}">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${i === 0 ? 'bg-gold-500 text-navy-950' : 'bg-navy-800 text-slate-300'}">${i + 1}</span>
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-white truncate">${esc(r.name)} ${r.completedAll ? '🏆' : ''}</div>
+                    <div class="text-[10px] text-slate-400">${r.foundCount}/${r.totalActive} found</div>
+                  </div>
+                </div>
+                <div class="text-xs font-bold text-gold-300 shrink-0">${r.totalPoints} pts</div>
+              </div>
+            `).join('') || '<p class="text-xs text-slate-400 py-6 text-center">No players yet.</p>'}
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
+  document.getElementById('dash-start-btn').addEventListener('click', () => navigate('scanner'));
+  const winBtn = document.getElementById('dash-winner-btn');
+  if (winBtn) winBtn.addEventListener('click', () => navigate('winner'));
+  document.getElementById('dash-view-disc').addEventListener('click', () => navigate('discoveries'));
+  document.getElementById('dash-view-lb').addEventListener('click', () => navigate('leaderboard'));
+}
+
+// ============================================================================
+// VIEW: SCANNER
+// ============================================================================
+function renderScanner() {
+  const root = document.getElementById('app-root');
+  const stats = getUserStats(state.currentUser.id);
+  root.innerHTML = `
+    <div class="max-w-2xl mx-auto space-y-5">
+      <div class="flex items-center justify-between">
+        <button id="scan-back-btn" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-navy-900/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-navy-800">
+          <i data-lucide="arrow-left" class="h-4 w-4"></i> Exit Scanner
+        </button>
+        <div class="rounded-full bg-gold-500/15 border border-gold-400/30 px-3.5 py-1.5 text-xs font-bold text-gold-300">
+          ${stats.foundCount} / ${stats.totalActive} Found
+        </div>
+      </div>
+
+      <div class="glass-card rounded-3xl overflow-hidden shadow-gold">
+        <div class="px-5 py-3.5 border-b border-gold-400/15 flex items-center justify-between bg-navy-950/60">
+          <div>
+            <h1 class="font-display text-base sm:text-lg font-bold gold-gradient-text">Live Treasure Scanner</h1>
+            <p id="scanner-status" class="text-xs text-slate-300">Explore your campus and find hidden treasures!</p>
+          </div>
+          <button id="switch-cam-btn" class="inline-flex items-center gap-1.5 rounded-xl border border-gold-400/35 bg-gold-500/10 px-3 py-2 text-xs font-semibold text-gold-300 hover:bg-gold-500/20">
+            <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i> Flip Camera
+          </button>
+        </div>
+
+        <div class="relative aspect-[4/3] sm:aspect-video w-full bg-navy-950 flex items-center justify-center overflow-hidden">
+          <video id="scanner-video" autoplay playsinline muted class="h-full w-full object-cover ${state.cameraError ? 'hidden' : ''}"></video>
+          ${state.cameraError ? `
+            <div class="p-6 text-center max-w-md space-y-3">
+              <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300">
+                <i data-lucide="camera-off" class="h-7 w-7"></i>
+              </div>
+              <p class="text-sm font-medium text-amber-200">${esc(state.cameraError)}</p>
+              <button id="retry-cam-btn" class="btn-gold rounded-xl px-5 py-2.5 text-xs font-bold">Request Camera Permission Again</button>
+            </div>
+          ` : `
+            <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div class="relative h-56 w-56 sm:h-64 sm:w-64 rounded-2xl border-2 border-gold-400/60 shadow-[0_0_0_9999px_rgba(4,9,22,0.45)]">
+                <span class="absolute -top-1 -left-1 h-7 w-7 border-t-4 border-l-4 border-gold-300 rounded-tl-xl"></span>
+                <span class="absolute -top-1 -right-1 h-7 w-7 border-t-4 border-r-4 border-gold-300 rounded-tr-xl"></span>
+                <span class="absolute -bottom-1 -left-1 h-7 w-7 border-b-4 border-l-4 border-gold-300 rounded-bl-xl"></span>
+                <span class="absolute -bottom-1 -right-1 h-7 w-7 border-b-4 border-r-4 border-gold-300 rounded-br-xl"></span>
+                <div class="scan-laser absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-gold-300 to-transparent shadow-[0_0_12px_#fbbf24]"></div>
+              </div>
+            </div>
+          `}
+          <div id="scanner-confidence" class="absolute bottom-3 left-3 rounded-lg bg-navy-950/80 border border-slate-700/80 px-2.5 py-1 text-[11px] font-mono text-slate-300">
+            Match signal: ${Math.round(state.lastMatchScore * 100)}%
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5 bg-navy-950/70 space-y-3">
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <label class="btn-gold flex-1 cursor-pointer rounded-xl py-3 px-4 text-center text-xs sm:text-sm font-bold flex items-center justify-center gap-2">
+              <i data-lucide="image-plus" class="h-4 w-4"></i>
+              <span>Scan Marker Photo (Upload / Camera)</span>
+              <input id="photo-scan-input" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <button id="manual-check-frame-btn" class="rounded-xl border border-gold-400/35 bg-navy-800/80 px-4 py-3 text-xs sm:text-sm font-semibold text-gold-300 hover:bg-navy-700">
+              Check Frame Now
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 text-center">
+            Point your camera at a printed or displayed treasure marker from the Admin Panel. Unregistered images return <em>"No treasure found here. Keep exploring!"</em>.
+          </p>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('scan-back-btn').addEventListener('click', () => navigate('dashboard'));
+  document.getElementById('switch-cam-btn').addEventListener('click', () => {
+    state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+    startCamera();
+  });
+  const retry = document.getElementById('retry-cam-btn');
+  if (retry) retry.addEventListener('click', () => startCamera());
+  document.getElementById('photo-scan-input').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (f) handlePhotoUploadScan(f);
+    e.target.value = '';
+  });
+  document.getElementById('manual-check-frame-btn').addEventListener('click', async () => {
+    const video = document.getElementById('scanner-video');
+    if (!video || video.readyState < 2) {
+      showToast('Camera feed not active yet. Allow camera access or upload a marker photo.', 'info');
+      return;
+    }
+    const c = document.createElement('canvas');
+    c.width = 240; c.height = 240;
+    const ctx = c.getContext('2d');
+    const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+    const side = Math.min(vw, vh);
+    ctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, 240, 240);
+    const res = await matchCanvasAgainstTreasures(c, 0.72);
+    if (res.matched) {
+      handleScanResult(res.matched, res.score);
+    } else {
+      playChime('miss');
+      openNoTreasureModal(res.score);
+    }
+  });
+  if (!state.stream && !state.cameraError) startCamera();
+}
+
+// ============================================================================
+// VIEW: MY DISCOVERIES
+// ============================================================================
+function renderDiscoveries() {
+  const root = document.getElementById('app-root');
+  const stats = getUserStats(state.currentUser.id);
+  root.innerHTML = `
+    <div class="space-y-6">
+      <div class="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 class="font-display text-2xl sm:text-3xl font-bold gold-gradient-text">My Discoveries</h1>
+          <p class="text-sm text-slate-400">${stats.foundCount} of ${stats.totalActive} active treasures unlocked • ${stats.totalPoints} total points</p>
+        </div>
+        <button id="disc-scan-btn" class="btn-gold rounded-xl px-5 py-2.5 text-sm font-bold inline-flex items-center gap-2">
+          <i data-lucide="scan-line" class="h-4 w-4"></i> Open Scanner
+        </button>
+      </div>
+      ${stats.discoveries.length === 0 ? `
+        <div class="glass-card rounded-3xl p-10 text-center space-y-3">
+          <i data-lucide="compass" class="h-12 w-12 mx-auto text-gold-400/70"></i>
+          <h2 class="text-lg font-bold text-white">No treasures claimed yet</h2>
+          <p class="text-sm text-slate-400 max-w-md mx-auto">Open the camera scanner and explore campus locations to uncover your first hidden treasure.</p>
+        </div>
+      ` : `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${stats.discoveries.map(d => {
+            const t = state.treasures.find(x => x.id === d.treasureId);
+            if (!t) return '';
+            return `
+              <article class="glass-card rounded-3xl overflow-hidden flex flex-col">
+                <img src="${esc(t.treasureImageUrl)}" alt="${esc(t.name)}" class="h-44 w-full object-cover" />
+                <div class="p-4 flex-1 flex flex-col">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="rounded-full bg-gold-500/20 px-2.5 py-0.5 text-[11px] font-bold text-gold-300">${esc(t.id)}</span>
+                    <span class="text-xs font-bold text-emerald-300">+${d.points} pts</span>
+                  </div>
+                  <h3 class="mt-2 font-display text-lg font-bold text-white">${esc(t.name)}</h3>
+                  <p class="text-xs text-gold-300 inline-flex items-center gap-1 mt-0.5">
+                    <i data-lucide="map-pin" class="h-3.5 w-3.5"></i> ${esc(t.location)}
+                  </p>
+                  <p class="mt-2 text-xs text-slate-300 flex-1">${esc(t.message)}</p>
+                  <div class="mt-3 pt-2.5 border-t border-slate-800 text-[11px] text-slate-400">
+                    Discovered ${new Date(d.discoveredAt).toLocaleString()}
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `}
+    </div>
+  `;
+  document.getElementById('disc-scan-btn').addEventListener('click', () => navigate('scanner'));
+}
+
+// ============================================================================
+// VIEW: LEADERBOARD
+// ============================================================================
+function renderLeaderboard() {
+  const root = document.getElementById('app-root');
+  const board = getLeaderboard();
+  root.innerHTML = `
+    <div class="space-y-6">
+      <div class="text-center max-w-xl mx-auto">
+        <h1 class="font-display text-3xl sm:text-4xl font-extrabold gold-gradient-text">Campus Leaderboard</h1>
+        <p class="mt-1.5 text-sm text-slate-400">Ranked by treasures discovered, total points earned, and completion time as the tie-breaker.</p>
+      </div>
+      <div class="glass-card rounded-3xl overflow-hidden shadow-gold">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-navy-950/85 text-xs uppercase tracking-wider text-gold-300 border-b border-gold-400/20">
+              <tr>
+                <th class="px-4 py-3.5">Rank</th>
+                <th class="px-4 py-3.5">Student</th>
+                <th class="px-4 py-3.5 text-right">Treasures</th>
+                <th class="px-4 py-3.5 text-right">Points</th>
+                <th class="px-4 py-3.5 text-right">Completion Time</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/80">
+              ${board.length === 0 ? `
+                <tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">No students have registered yet. Create an account to take #1!</td></tr>
+              ` : board.map((r, i) => `
+                <tr class="${state.currentUser && r.userId === state.currentUser.id ? 'bg-gold-500/10' : 'hover:bg-navy-800/40'}">
+                  <td class="px-4 py-3.5 font-bold ${i < 3 ? 'text-gold-300' : 'text-slate-300'}">#${i + 1}</td>
+                  <td class="px-4 py-3.5">
+                    <div class="font-semibold text-white">${esc(r.name)} ${r.completedAll ? '<span class="ml-1 rounded-full bg-gold-500/20 px-2 py-0.5 text-[10px] font-bold text-gold-300 border border-gold-400/30">🏆 WINNER</span>' : ''}</div>
+                    <div class="text-[11px] text-slate-400">${esc(r.email)}</div>
+                  </td>
+                  <td class="px-4 py-3.5 text-right font-semibold text-white">${r.foundCount} / ${r.totalActive}</td>
+                  <td class="px-4 py-3.5 text-right font-bold text-gold-300">${r.totalPoints}</td>
+                  <td class="px-4 py-3.5 text-right text-xs text-slate-300">${formatDuration(r.completionTimeMs)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// VIEW: WINNER
+// ============================================================================
+function renderWinner() {
+  const root = document.getElementById('app-root');
+  const user = state.currentUser;
+  const stats = getUserStats(user.id);
+  if (!stats.completedAll) {
+    root.innerHTML = `
+      <div class="glass-card max-w-lg mx-auto rounded-3xl p-8 text-center space-y-4">
+        <i data-lucide="lock" class="h-12 w-12 mx-auto text-slate-400"></i>
+        <h1 class="font-display text-2xl font-bold text-white">Keep Exploring!</h1>
+        <p class="text-sm text-slate-300">Winner status is unlocked only after all ${stats.totalActive} active treasures are verified and saved. You currently have <strong>${stats.foundCount}/${stats.totalActive}</strong>.</p>
+        <button id="win-back-scan" class="btn-gold rounded-xl px-6 py-3 font-bold text-sm">Resume Scanning</button>
+      </div>
+    `;
+    document.getElementById('win-back-scan').addEventListener('click', () => navigate('scanner'));
+    return;
+  }
+  root.innerHTML = `
+    <div class="glass-card max-w-xl mx-auto rounded-3xl p-8 sm:p-10 text-center shadow-gold-lg space-y-5">
+      <div class="float-slow mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-gold-300 via-gold-500 to-gold-600 text-navy-950 shadow-gold-lg text-5xl">🏆</div>
+      <div>
+        <div class="font-display text-sm tracking-[0.22em] text-gold-300 uppercase">🏆 CONGRATULATIONS!</div>
+        <h1 class="mt-2 font-display text-3xl sm:text-4xl font-extrabold gold-gradient-text leading-tight">YOU ARE A TREASURE HUNT WINNER!</h1>
+        <p class="mt-2 text-sm text-emerald-300 font-medium">You successfully discovered all ${stats.totalActive} hidden treasures!</p>
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-left pt-2">
+        <div class="rounded-2xl bg-navy-950/80 border border-gold-400/25 p-4">
+          <div class="text-[11px] text-slate-400">Student Name</div>
+          <div class="mt-1 font-bold text-white text-sm sm:text-base">${esc(user.name)}</div>
+        </div>
+        <div class="rounded-2xl bg-navy-950/80 border border-gold-400/25 p-4">
+          <div class="text-[11px] text-slate-400">Total Treasures Found</div>
+          <div class="mt-1 font-bold text-emerald-300 text-sm sm:text-base">${stats.foundCount} / ${stats.totalActive}</div>
+        </div>
+        <div class="rounded-2xl bg-navy-950/80 border border-gold-400/25 p-4">
+          <div class="text-[11px] text-slate-400">Total Points</div>
+          <div class="mt-1 font-bold text-gold-300 text-sm sm:text-base">${stats.totalPoints} pts</div>
+        </div>
+        <div class="rounded-2xl bg-navy-950/80 border border-gold-400/25 p-4">
+          <div class="text-[11px] text-slate-400">Completion Time</div>
+          <div class="mt-1 font-bold text-sky-300 text-sm sm:text-base">${formatDuration(stats.completionTimeMs)}</div>
+        </div>
+      </div>
+      <div class="inline-flex items-center gap-2 rounded-full bg-gold-500/20 border border-gold-400/50 px-5 py-2 text-xs font-bold uppercase tracking-widest text-gold-200">
+        <i data-lucide="badge-check" class="h-4 w-4 text-gold-300"></i> Official Winner Badge
+      </div>
+      <div class="flex flex-col sm:flex-row gap-3 pt-2">
+        <button id="win-lb-btn" class="btn-gold flex-1 rounded-xl py-3 text-sm font-bold">View Leaderboard</button>
+        <button id="win-dash-btn" class="flex-1 rounded-xl border border-slate-600 bg-navy-800/80 py-3 text-sm font-semibold text-slate-200 hover:bg-navy-700">Back to Dashboard</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('win-lb-btn').addEventListener('click', () => navigate('leaderboard'));
+  document.getElementById('win-dash-btn').addEventListener('click', () => navigate('dashboard'));
+}
+
+// ============================================================================
+// VIEW: ADMIN LOGIN
+// ============================================================================
+function renderAdminLogin() {
+  const root = document.getElementById('app-root');
+  root.innerHTML = `
+    <div class="glass-card max-w-md mx-auto rounded-3xl p-6 sm:p-8 shadow-gold space-y-5 mt-4">
+      <div class="text-center">
+        <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gold-500/20 border border-gold-400/40 text-gold-300">
+          <i data-lucide="shield-check" class="h-6 w-6"></i>
+        </div>
+        <h1 class="font-display text-2xl font-bold gold-gradient-text">Admin Control Panel</h1>
+        <p class="mt-1 text-xs text-slate-400">Default preview passphrase: <code class="rounded bg-navy-950 px-1.5 py-0.5 text-gold-300">admin123</code></p>
+      </div>
+      <form id="admin-login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Administrator Passphrase</label>
+          <input name="password" type="password" required placeholder="Enter admin passphrase" class="w-full rounded-xl border border-slate-700 bg-navy-950/90 px-4 py-3 text-sm text-white focus:border-gold-400 focus:outline-none" />
+        </div>
+        <button type="submit" class="btn-gold w-full rounded-xl py-3 text-sm font-bold">Unlock Admin Dashboard</button>
+      </form>
+    </div>
+  `;
+  document.getElementById('admin-login-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const pw = String(new FormData(e.target).get('password'));
+    if (simpleHash(pw) === state.adminPasswordHash) {
+      state.adminAuthed = true;
+      showToast('Admin access granted.', 'gold');
+      navigate('admin');
+    } else {
+      showToast('Incorrect administrator passphrase.', 'error');
+    }
+  });
+}
+
+// ============================================================================
+// VIEW: ADMIN DASHBOARD
+// ============================================================================
+function renderAdmin() {
+  const root = document.getElementById('app-root');
+  const board = getLeaderboard();
+  const winners = board.filter(r => r.completedAll);
+  const activeCount = getActiveTreasures().length;
+  root.innerHTML = `
+    <div class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="font-display text-2xl sm:text-3xl font-bold gold-gradient-text">Administrator Dashboard</h1>
+          <p class="text-xs sm:text-sm text-slate-400">Manage all registered treasures, printable markers, students, winners, and live game resets.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="admin-add-treasure" class="btn-gold rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
+            <i data-lucide="plus" class="h-4 w-4"></i> Add Treasure
+          </button>
+          <button id="admin-logout-btn" class="rounded-xl border border-slate-700 bg-navy-900 px-3.5 py-2.5 text-xs font-semibold text-slate-300 hover:bg-navy-800">Lock Admin</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="glass-card-subtle rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Configured Treasures</div>
+          <div class="mt-1 font-display text-2xl font-bold text-white">${state.treasures.length} <span class="text-xs text-emerald-300 font-sans">(${activeCount} active)</span></div>
+        </div>
+        <div class="glass-card-subtle rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Registered Students</div>
+          <div class="mt-1 font-display text-2xl font-bold text-sky-300">${state.users.length}</div>
+        </div>
+        <div class="glass-card-subtle rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Verified Discoveries</div>
+          <div class="mt-1 font-display text-2xl font-bold text-gold-300">${state.discoveries.length}</div>
+        </div>
+        <div class="glass-card-subtle rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Winners (All Found)</div>
+          <div class="mt-1 font-display text-2xl font-bold text-emerald-300">${winners.length}</div>
+        </div>
+      </div>
+
+      <div class="flex gap-1.5 overflow-x-auto pb-1">
+        ${[
+          ['treasures', 'Treasures & Markers'],
+          ['students', 'Students & Claims'],
+          ['winners', `Winners (${winners.length})`],
+          ['settings', 'Event & Reset']
+        ].map(([k, lbl]) => `
+          <button data-admintab="${k}" class="whitespace-nowrap rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition ${
+            state.adminTab === k ? 'bg-gold-500 text-navy-950' : 'bg-navy-900/80 text-slate-300 border border-slate-700/70 hover:text-white'
+          }">${lbl}</button>
+        `).join('')}
+      </div>
+      <div id="admin-tab-body"></div>
+    </div>
+  `;
+  document.getElementById('admin-add-treasure').addEventListener('click', () => openTreasureEditorModal(null));
+  document.getElementById('admin-logout-btn').addEventListener('click', () => { state.adminAuthed = false; navigate('auth'); });
+  root.querySelectorAll('[data-admintab]').forEach(btn => {
+    btn.addEventListener('click', () => { state.adminTab = btn.dataset.admintab; renderAdmin(); refreshIcons(); });
+  });
+
+  const body = document.getElementById('admin-tab-body');
+  if (state.adminTab === 'treasures') {
+    body.innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        ${state.treasures.map(t => `
+          <div class="glass-card rounded-2xl p-4 flex gap-4 items-start">
+            <img src="${esc(t.markerDataUrl)}" alt="Marker ${esc(t.id)}" class="h-24 w-24 rounded-xl border border-gold-400/30 object-cover shrink-0 bg-navy-950" />
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="rounded bg-gold-500/20 px-2 py-0.5 text-[10px] font-bold text-gold-300">${esc(t.id)}</span>
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${t.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-300'}">${t.active ? 'ACTIVE' : 'INACTIVE'}</span>
+              </div>
+              <h3 class="text-sm font-bold text-white truncate">${esc(t.name)}</h3>
+              <p class="text-xs text-gold-300"><i data-lucide="map-pin" class="inline h-3 w-3"></i> ${esc(t.location)} • ${t.points} pts</p>
+              <p class="text-[11px] text-slate-400 line-clamp-2">${esc(t.message)}</p>
+              <div class="pt-2 flex flex-wrap gap-1.5">
+                <button data-edit="${esc(t.id)}" class="rounded-lg border border-slate-600 bg-navy-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-navy-700">Edit</button>
+                <button data-toggle="${esc(t.id)}" class="rounded-lg border border-gold-400/35 bg-gold-500/10 px-2.5 py-1 text-[11px] font-semibold text-gold-300 hover:bg-gold-500/20">${t.active ? 'Deactivate' : 'Activate'}</button>
+                <a href="${esc(t.markerDataUrl)}" download="${esc(t.id)}-marker.png" class="rounded-lg border border-sky-400/35 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/20">Download Marker</a>
+                <button data-del="${esc(t.id)}" class="rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20">Delete</button>
+              </div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    body.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => {
+      const item = state.treasures.find(x => x.id === b.dataset.edit);
+      if (item) openTreasureEditorModal(item);
+    }));
+    body.querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('click', () => {
+      const item = state.treasures.find(x => x.id === b.dataset.toggle);
+      if (item) {
+        item.active = !item.active;
+        saveStateToStorage();
+        showToast(`${item.name} is now ${item.active ? 'Active' : 'Inactive'}.`, 'info');
+        renderAdmin();
+        refreshIcons();
+      }
+    }));
+    body.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.del;
+      openModal(`
+        <div class="glass-card w-full max-w-sm rounded-3xl p-6 text-center space-y-4">
+          <h3 class="text-lg font-bold text-white">Delete Treasure ${esc(id)}?</h3>
+          <p class="text-xs text-slate-400">This removes the marker from recognition. Existing discovery logs remain intact.</p>
+          <div class="flex gap-2">
+            <button id="confirm-del-btn" class="flex-1 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white hover:bg-rose-500">Delete</button>
+            <button id="cancel-del-btn" class="flex-1 rounded-xl border border-slate-600 py-2.5 text-sm text-slate-200 hover:bg-navy-800">Cancel</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('cancel-del-btn').addEventListener('click', closeModal);
+      document.getElementById('confirm-del-btn').addEventListener('click', () => {
+        state.treasures = state.treasures.filter(x => x.id !== id);
+        fingerprintCache.clear();
+        saveStateToStorage();
+        closeModal();
+        showToast(`Removed treasure ${id}.`, 'info');
+        renderAdmin();
+        refreshIcons();
+      });
+    }));
+  } else if (state.adminTab === 'students') {
+    body.innerHTML = `
+      <div class="glass-card rounded-3xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-navy-950/85 text-xs uppercase text-gold-300 border-b border-gold-400/20">
+              <tr>
+                <th class="px-4 py-3">Student</th>
+                <th class="px-4 py-3 text-right">Found</th>
+                <th class="px-4 py-3 text-right">Points</th>
+                <th class="px-4 py-3">Discovered IDs</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800">
+              ${board.length === 0 ? `
+                <tr><td colspan="4" class="px-4 py-8 text-center text-slate-400">No registered students yet.</td></tr>
+              ` : board.map(r => {
+                const discs = getUserDiscoveries(r.userId);
+                return `
+                  <tr>
+                    <td class="px-4 py-3">
+                      <div class="font-semibold text-white">${esc(r.name)}</div>
+                      <div class="text-[11px] text-slate-400">${esc(r.email)}</div>
+                    </td>
+                    <td class="px-4 py-3 text-right text-white font-semibold">${r.foundCount}/${r.totalActive}</td>
+                    <td class="px-4 py-3 text-right text-gold-300 font-bold">${r.totalPoints}</td>
+                    <td class="px-4 py-3 text-[11px] text-slate-300">${discs.length ? discs.map(d => esc(d.treasureId)).join(', ') : 'None yet'}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } else if (state.adminTab === 'winners') {
+    body.innerHTML = winners.length === 0 ? `
+      <div class="glass-card rounded-3xl p-8 text-center text-slate-400 text-sm">
+        No student has discovered all ${activeCount} active treasures yet.
+      </div>
+    ` : `
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        ${winners.map((w, i) => `
+          <div class="glass-card rounded-2xl p-5 border-gold-400/50 flex items-center gap-4">
+            <div class="text-4xl">🏆</div>
+            <div>
+              <div class="text-xs font-bold text-gold-300">Winner #${i + 1}</div>
+              <div class="text-lg font-bold text-white">${esc(w.name)}</div>
+              <div class="text-xs text-slate-300">${w.totalPoints} pts • ${formatDuration(w.completionTimeMs)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else if (state.adminTab === 'settings') {
+    body.innerHTML = `
+      <div class="glass-card rounded-3xl p-6 max-w-xl space-y-5">
+        <div>
+          <h3 class="text-base font-bold text-white">Event Title</h3>
+          <div class="mt-2 flex gap-2">
+            <input id="event-title-input" value="${esc(state.eventTitle)}" class="flex-1 rounded-xl border border-slate-700 bg-navy-950 px-3 py-2 text-sm text-white" />
+            <button id="save-title-btn" class="btn-gold rounded-xl px-4 py-2 text-xs font-bold">Save</button>
+          </div>
+        </div>
+        <div class="pt-4 border-t border-slate-800">
+          <h3 class="text-base font-bold text-rose-300">Reset Game for a New Event</h3>
+          <p class="text-xs text-slate-400 mt-1">Clears all student discoveries and points while keeping your configured treasures and markers intact.</p>
+          <button id="reset-game-btn" class="mt-3 rounded-xl border border-rose-500/50 bg-rose-600/20 px-4 py-2.5 text-xs font-bold text-rose-200 hover:bg-rose-600/35">
+            Reset All Player Progress
+          </button>
+        </div>
+      </div>
+    `;
+    document.getElementById('save-title-btn').addEventListener('click', () => {
+      const val = document.getElementById('event-title-input').value.trim();
+      if (val) {
+        state.eventTitle = val;
+        saveStateToStorage();
+        showToast('Event title updated.', 'success');
+      }
+    });
+    document.getElementById('reset-game-btn').addEventListener('click', () => {
+      openModal(`
+        <div class="glass-card w-full max-w-sm rounded-3xl p-6 text-center space-y-4">
+          <h3 class="text-lg font-bold text-rose-300">Reset Entire Event?</h3>
+          <p class="text-xs text-slate-300">All student discovery logs and points will be permanently cleared for a fresh event. Your treasures and markers stay saved.</p>
+          <div class="flex gap-2">
+            <button id="confirm-reset-btn" class="flex-1 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white hover:bg-rose-500">Confirm Reset</button>
+            <button id="cancel-reset-btn" class="flex-1 rounded-xl border border-slate-600 py-2.5 text-sm text-slate-200">Cancel</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('cancel-reset-btn').addEventListener('click', closeModal);
+      document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+        state.discoveries = [];
+        state.eventStartedAt = new Date().toISOString();
+        saveStateToStorage();
+        closeModal();
+        showToast('Game reset complete. Ready for a new campus event!', 'gold');
+        renderAdmin();
+        refreshIcons();
+      });
+    });
+  }
+}
+
+// ============================================================================
+// BOOT
+// ============================================================================
+document.getElementById('brand-home-btn').addEventListener('click', () => navigate(state.currentUser ? 'dashboard' : 'auth'));
+try {
+  seedInitialState();
+  render();
+} catch (err) {
+  console.error('Boot failed:', err);
+  document.getElementById('app-root').innerHTML =
+    '<div class="glass-card rounded-2xl p-6 text-sm text-rose-200">Something went wrong while starting the app: ' + esc(err && err.message) + '</div>';
+}
+</script>
+</body>
+</html>
