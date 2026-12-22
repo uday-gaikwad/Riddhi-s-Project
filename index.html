@@ -1,95 +1,166 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
+
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Smart College Treasure Hunt — Campus WebAR Game</title>
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<script>
-tailwind.config = {
-  darkMode: 'class',
-  theme: {
-    extend: {
-      fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Cinzel', 'Georgia', 'serif']
-      },
-      colors: {
-        navy: { 950: '#040916', 900: '#071128', 850: '#0b1838', 800: '#10214a', 700: '#19326b' },
-        gold: { 200: '#fef08a', 300: '#fde68a', 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706' }
-      },
-      boxShadow: {
-        gold: '0 0 28px rgba(245, 158, 11, 0.22)',
-        'gold-lg': '0 0 48px rgba(251, 191, 36, 0.34)'
-      }
-    }
-  }
-};
-</script>
-<style>
-html, body {
-  background: radial-gradient(circle at top center, #112452 0%, #071128 48%, #040916 100%);
-  background-attachment: fixed;
-  color: #f8fafc;
-  min-height: 100vh;
-  overflow-x: hidden;
-}
-.gold-gradient-text {
-  background: linear-gradient(135deg, #fef08a 0%, #fbbf24 45%, #d97706 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-.glass-card {
-  background: linear-gradient(180deg, rgba(16, 33, 74, 0.78) 0%, rgba(7, 17, 40, 0.88) 100%);
-  border: 1px solid rgba(251, 191, 36, 0.22);
-  backdrop-filter: blur(12px);
-}
-.glass-card-subtle {
-  background: rgba(11, 24, 56, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  backdrop-filter: blur(10px);
-}
-.scan-laser { animation: laserSweep 2.4s ease-in-out infinite; }
-@keyframes laserSweep {
-  0%, 100% { top: 8%; opacity: 0.4; }
-  50% { top: 88%; opacity: 1; }
-}
-.pulse-ring { animation: pulseRing 2.2s ease-out infinite; }
-@keyframes pulseRing {
-  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.55); }
-  70% { transform: scale(1); box-shadow: 0 0 0 18px rgba(251, 191, 36, 0); }
-  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
-}
-.float-slow { animation: floatSlow 3.5s ease-in-out infinite; }
-@keyframes floatSlow {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-7px); }
-}
-.btn-gold {
-  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 55%, #b45309 100%);
-  color: #071128;
-  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.28);
-  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
-}
-.btn-gold:hover { filter: brightness(1.06); box-shadow: 0 10px 28px rgba(251, 191, 36, 0.42); transform: translateY(-1px); }
-.btn-gold:active { transform: translateY(0px) scale(0.99); }
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: #071128; }
-::-webkit-scrollbar-thumb { background: rgba(251, 191, 36, 0.35); border-radius: 999px; }
-</style>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Smart College Treasure Hunt — Campus WebAR Game</title>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        display: ['Cinzel', 'Georgia', 'serif']
+                    },
+                    colors: {
+                        navy: {
+                            950: '#040916',
+                            900: '#071128',
+                            850: '#0b1838',
+                            800: '#10214a',
+                            700: '#19326b'
+                        },
+                        gold: {
+                            200: '#fef08a',
+                            300: '#fde68a',
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706'
+                        }
+                    },
+                    boxShadow: {
+                        gold: '0 0 28px rgba(245, 158, 11, 0.22)',
+                        'gold-lg': '0 0 48px rgba(251, 191, 36, 0.34)'
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        html,
+        body {
+            background: radial-gradient(circle at top center, #112452 0%, #071128 48%, #040916 100%);
+            background-attachment: fixed;
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .gold-gradient-text {
+            background: linear-gradient(135deg, #fef08a 0%, #fbbf24 45%, #d97706 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .glass-card {
+            background: linear-gradient(180deg, rgba(16, 33, 74, 0.78) 0%, rgba(7, 17, 40, 0.88) 100%);
+            border: 1px solid rgba(251, 191, 36, 0.22);
+            backdrop-filter: blur(12px);
+        }
+        
+        .glass-card-subtle {
+            background: rgba(11, 24, 56, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            backdrop-filter: blur(10px);
+        }
+        
+        .scan-laser {
+            animation: laserSweep 2.4s ease-in-out infinite;
+        }
+        
+        @keyframes laserSweep {
+            0%,
+            100% {
+                top: 8%;
+                opacity: 0.4;
+            }
+            50% {
+                top: 88%;
+                opacity: 1;
+            }
+        }
+        
+        .pulse-ring {
+            animation: pulseRing 2.2s ease-out infinite;
+        }
+        
+        @keyframes pulseRing {
+            0% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.55);
+            }
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 18px rgba(251, 191, 36, 0);
+            }
+            100% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(251, 191, 36, 0);
+            }
+        }
+        
+        .float-slow {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+        
+        @keyframes floatSlow {
+            0%,
+            100% {
+                transform: translateY(0px);
+            }
+            50% {
+                transform: translateY(-7px);
+            }
+        }
+        
+        .btn-gold {
+            background: linear-gradient(135deg, #fde68a 0%, #f59e0b 55%, #b45309 100%);
+            color: #071128;
+            box-shadow: 0 8px 24px rgba(245, 158, 11, 0.28);
+            transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+        }
+        
+        .btn-gold:hover {
+            filter: brightness(1.06);
+            box-shadow: 0 10px 28px rgba(251, 191, 36, 0.42);
+            transform: translateY(-1px);
+        }
+        
+        .btn-gold:active {
+            transform: translateY(0px) scale(0.99);
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #071128;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(251, 191, 36, 0.35);
+            border-radius: 999px;
+        }
+    </style>
 </head>
+
 <body class="font-sans antialiased selection:bg-gold-500/30 selection:text-gold-300">
 
-<!-- Top Navigation -->
-<header id="top-nav" class="sticky top-0 z-40 border-b border-gold-400/15 bg-navy-950/85 backdrop-blur-md">
-  <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-    <button id="brand-home-btn" class="flex items-center gap-2.5 text-left group shrink-0">
+    <!-- Top Navigation -->
+    <header id="top-nav" class="sticky top-0 z-40 border-b border-gold-400/15 bg-navy-950/85 backdrop-blur-md">
+        <div class="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <button id="brand-home-btn" class="flex items-center gap-2.5 text-left group shrink-0">
       <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-gold-300 via-gold-500 to-gold-600 text-navy-950 shadow-gold">
         <i data-lucide="compass" class="h-5 w-5 stroke-[2.4]"></i>
       </div>
@@ -98,682 +169,867 @@ html, body {
         <div class="text-[11px] text-slate-400 hidden sm:block">Smart College Treasure Hunt</div>
       </div>
     </button>
-    <nav id="nav-actions" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto"></nav>
-  </div>
-</header>
+            <nav id="nav-actions" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto"></nav>
+        </div>
+    </header>
 
-<!-- Main Content Root -->
-<main id="app-root" class="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8"></main>
+    <!-- Main Content Root -->
+    <main id="app-root" class="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8"></main>
 
-<!-- Toasts -->
-<div id="toast-container" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 flex flex-col gap-2.5 pointer-events-none sm:w-96"></div>
+    <!-- Toasts -->
+    <div id="toast-container" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 flex flex-col gap-2.5 pointer-events-none sm:w-96"></div>
 
-<!-- Modal -->
-<div id="modal-container" class="fixed inset-0 z-50 hidden items-center justify-center bg-navy-950/80 p-4 backdrop-blur-sm"></div>
+    <!-- Modal -->
+    <div id="modal-container" class="fixed inset-0 z-50 hidden items-center justify-center bg-navy-950/80 p-4 backdrop-blur-sm"></div>
 
-<script>
-// ============================================================================
-// SMART COLLEGE TREASURE HUNT — CLIENT ENGINE + REAL IMAGE RECOGNITION
-// ============================================================================
-const STORAGE_KEY = 'smart_campus_treasure_hunt_v1';
+    <script>
+        // ============================================================================
+        // SMART COLLEGE TREASURE HUNT — CLIENT ENGINE + REAL IMAGE RECOGNITION
+        // ============================================================================
+        const STORAGE_KEY = 'smart_campus_treasure_hunt_v1';
 
-const DEFAULT_CAMPUS_LOCATIONS = [
-  { id: 'TR-01', name: 'Golden Coffee Compass', location: 'College Canteen', message: 'Every great journey begins over chai and samosas! You spotted the Canteen relic.', points: 100, color: '#f59e0b', accent: '#7c2d12', symbol: 'COFFEE', active: true },
-  { id: 'TR-02', name: 'Ascending Brass Key', location: 'Lift Area', message: 'Going up! This brass key unlocks the next level of campus discovery.', points: 100, color: '#38bdf8', accent: '#0c4a6e', symbol: 'UP', active: true },
-  { id: 'TR-03', name: 'Scroll of Ancient Wisdom', location: 'Library', message: 'Silence reveals the loudest clues. You found the hidden Scholar Scroll!', points: 150, color: '#a78bfa', accent: '#3b0764', symbol: 'BOOK', active: true },
-  { id: 'TR-04', name: 'Chalkboard Cipher Medal', location: 'Classrooms', message: 'First-bench focus pays off! The lecture hall cipher is now yours.', points: 100, color: '#34d399', accent: '#064e3b', symbol: 'STAR', active: true },
-  { id: 'TR-05', name: 'Iron Wheel Medallion', location: 'Parking Area', message: 'Right past the rows of bikes and scooters, you claimed the Iron Wheel!', points: 100, color: '#fb7185', accent: '#881337', symbol: 'WHEEL', active: true },
-  { id: 'TR-06', name: 'Founders Gate Crest', location: 'College Entrance', message: 'Welcome back to the main arch—the ceremonial Crest of the Entrance is unlocked!', points: 120, color: '#facc15', accent: '#713f12', symbol: 'GATE', active: true },
-  { id: 'TR-07', name: 'Spiral Step Token', location: 'Staircases', message: 'You climbed higher than the rest and uncovered the Spiral Step Token!', points: 100, color: '#2dd4bf', accent: '#134e4a', symbol: 'STEPS', active: true },
-  { id: 'TR-08', name: 'Echoing Crown Badge', location: 'Auditorium', message: 'Applause rings across the stage! The Auditorium Crown is in your hands.', points: 150, color: '#f472b6', accent: '#831843', symbol: 'CROWN', active: true },
-  { id: 'TR-09', name: 'Catalyst Crystal Vial', location: 'Laboratories', message: 'Precision, curiosity, and discovery—you synthesized the Catalyst Vial!', points: 150, color: '#60a5fa', accent: '#1e3a8a', symbol: 'FLASK', active: true },
-  { id: 'TR-10', name: 'Sunburst Trophy Relic', location: 'Campus Courtyard', message: 'You explored every corner of the campus and claimed the final Courtyard Relic!', points: 200, color: '#fbbf24', accent: '#78350f', symbol: 'TROPHY', active: true }
-];
+        const DEFAULT_CAMPUS_LOCATIONS = [{
+            id: 'TR-01',
+            name: 'Golden Coffee Compass',
+            location: 'College Canteen',
+            message: 'Every great journey begins over chai and samosas! You spotted the Canteen relic.',
+            points: 100,
+            color: '#f59e0b',
+            accent: '#7c2d12',
+            symbol: 'COFFEE',
+            active: true
+        }, {
+            id: 'TR-02',
+            name: 'Ascending Brass Key',
+            location: 'Lift Area',
+            message: 'Going up! This brass key unlocks the next level of campus discovery.',
+            points: 100,
+            color: '#38bdf8',
+            accent: '#0c4a6e',
+            symbol: 'UP',
+            active: true
+        }, {
+            id: 'TR-03',
+            name: 'Scroll of Ancient Wisdom',
+            location: 'Library',
+            message: 'Silence reveals the loudest clues. You found the hidden Scholar Scroll!',
+            points: 150,
+            color: '#a78bfa',
+            accent: '#3b0764',
+            symbol: 'BOOK',
+            active: true
+        }, {
+            id: 'TR-04',
+            name: 'Chalkboard Cipher Medal',
+            location: 'Classrooms',
+            message: 'First-bench focus pays off! The lecture hall cipher is now yours.',
+            points: 100,
+            color: '#34d399',
+            accent: '#064e3b',
+            symbol: 'STAR',
+            active: true
+        }, {
+            id: 'TR-05',
+            name: 'Iron Wheel Medallion',
+            location: 'Parking Area',
+            message: 'Right past the rows of bikes and scooters, you claimed the Iron Wheel!',
+            points: 100,
+            color: '#fb7185',
+            accent: '#881337',
+            symbol: 'WHEEL',
+            active: true
+        }, {
+            id: 'TR-06',
+            name: 'Founders Gate Crest',
+            location: 'College Entrance',
+            message: 'Welcome back to the main arch—the ceremonial Crest of the Entrance is unlocked!',
+            points: 120,
+            color: '#facc15',
+            accent: '#713f12',
+            symbol: 'GATE',
+            active: true
+        }, {
+            id: 'TR-07',
+            name: 'Spiral Step Token',
+            location: 'Staircases',
+            message: 'You climbed higher than the rest and uncovered the Spiral Step Token!',
+            points: 100,
+            color: '#2dd4bf',
+            accent: '#134e4a',
+            symbol: 'STEPS',
+            active: true
+        }, {
+            id: 'TR-08',
+            name: 'Echoing Crown Badge',
+            location: 'Auditorium',
+            message: 'Applause rings across the stage! The Auditorium Crown is in your hands.',
+            points: 150,
+            color: '#f472b6',
+            accent: '#831843',
+            symbol: 'CROWN',
+            active: true
+        }, {
+            id: 'TR-09',
+            name: 'Catalyst Crystal Vial',
+            location: 'Laboratories',
+            message: 'Precision, curiosity, and discovery—you synthesized the Catalyst Vial!',
+            points: 150,
+            color: '#60a5fa',
+            accent: '#1e3a8a',
+            symbol: 'FLASK',
+            active: true
+        }, {
+            id: 'TR-10',
+            name: 'Sunburst Trophy Relic',
+            location: 'Campus Courtyard',
+            message: 'You explored every corner of the campus and claimed the final Courtyard Relic!',
+            points: 200,
+            color: '#fbbf24',
+            accent: '#78350f',
+            symbol: 'TROPHY',
+            active: true
+        }];
 
-// ---------------------------------------------------------------- storage
-function loadStateFromStorage() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch (err) {
-    return null;
-  }
-}
-function saveStateToStorage() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      treasures: state.treasures,
-      users: state.users,
-      discoveries: state.discoveries,
-      adminPasswordHash: state.adminPasswordHash,
-      eventTitle: state.eventTitle,
-      eventStartedAt: state.eventStartedAt
-    }));
-  } catch (err) {
-    // stay in memory
-  }
-}
-
-// Simple deterministic hash for demo local auth (use real auth + backend in production)
-function simpleHash(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(16).padStart(8, '0');
-}
-
-// ---------------------------------------------------------------- artwork
-function generateMarkerDataUrl(treasure) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 360;
-  canvas.height = 360;
-  const ctx = canvas.getContext('2d');
-  const grad = ctx.createRadialGradient(180, 180, 20, 180, 180, 240);
-  grad.addColorStop(0, treasure.color);
-  grad.addColorStop(0.55, treasure.accent);
-  grad.addColorStop(1, '#040916');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 360, 360);
-
-  const seedInt = parseInt(simpleHash(treasure.id + ':' + treasure.symbol), 16);
-  for (let r = 0; r < 6; r++) {
-    for (let c = 0; c < 6; c++) {
-      const bit = (seedInt >> ((r * 6 + c) % 28)) & 1;
-      if (bit && (r === 0 || r === 5 || c === 0 || c === 5)) {
-        ctx.fillStyle = 'rgba(255,255,255,0.88)';
-        ctx.fillRect(28 + c * 52, 28 + r * 52, 42, 42);
-      }
-    }
-  }
-  ctx.fillStyle = '#071128';
-  ctx.beginPath();
-  ctx.arc(180, 180, 108, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = treasure.color;
-  ctx.stroke();
-
-  const corners = [[14, 14], [312, 14], [14, 312], [312, 312]];
-  corners.forEach(([x, y], idx) => {
-    ctx.fillStyle = idx === 0 ? '#fde68a' : '#ffffff';
-    ctx.fillRect(x, y, 34, 34);
-    ctx.fillStyle = '#040916';
-    ctx.fillRect(x + 8, y + 8, 18, 18);
-  });
-
-  ctx.fillStyle = treasure.color;
-  ctx.font = '800 54px Cinzel, Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(treasure.id.replace('TR-', ''), 180, 162);
-  ctx.fillStyle = '#fef08a';
-  ctx.font = '700 18px Inter, sans-serif';
-  ctx.fillText(String(treasure.symbol).slice(0, 8), 180, 212);
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.font = '600 12px Inter, sans-serif';
-  ctx.fillText('CAMPUS QUEST MARKER', 180, 240);
-  return canvas.toDataURL('image/png');
-}
-
-function generateTreasureArtUrl(treasure) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 400;
-  canvas.height = 280;
-  const ctx = canvas.getContext('2d');
-  const grad = ctx.createLinearGradient(0, 0, 400, 280);
-  grad.addColorStop(0, '#071128');
-  grad.addColorStop(0.5, treasure.accent);
-  grad.addColorStop(1, '#040916');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 400, 280);
-
-  ctx.save();
-  ctx.translate(200, 130);
-  for (let i = 0; i < 16; i++) {
-    ctx.rotate(Math.PI / 8);
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(251, 191, 36, 0.14)' : 'rgba(255,255,255,0.03)';
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(-16, -240);
-    ctx.lineTo(16, -240);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
-
-  const halo = ctx.createRadialGradient(200, 128, 12, 200, 128, 92);
-  halo.addColorStop(0, treasure.color + 'cc');
-  halo.addColorStop(0.6, treasure.color + '33');
-  halo.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(200, 128, 92, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#071128';
-  ctx.strokeStyle = treasure.color;
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(200, 128, 56, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#fef08a';
-  ctx.font = '800 32px Cinzel, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(String(treasure.id).replace('TR-', '#'), 200, 122);
-  ctx.fillStyle = treasure.color;
-  ctx.font = '700 13px Inter, sans-serif';
-  ctx.fillText('+' + treasure.points + ' PTS', 200, 152);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '700 20px Cinzel, serif';
-  const nm = String(treasure.name);
-  ctx.fillText(nm.length > 26 ? nm.slice(0, 24) + '…' : nm, 200, 236);
-  return canvas.toDataURL('image/png');
-}
-
-// ============================================================================
-// REAL CLIENT-SIDE IMAGE RECOGNITION (dHash + NCC + colour histogram)
-// ============================================================================
-const fingerprintCache = new Map();
-
-function extractFingerprintFromCanvas(sourceCanvas) {
-  // 1) 17x16 grayscale -> 256-bit dHash
-  const c1 = document.createElement('canvas');
-  c1.width = 17; c1.height = 16;
-  const g1 = c1.getContext('2d', { willReadFrequently: true });
-  g1.drawImage(sourceCanvas, 0, 0, 17, 16);
-  const d1 = g1.getImageData(0, 0, 17, 16).data;
-  const gray = [];
-  for (let i = 0; i < d1.length; i += 4) {
-    gray.push(0.299 * d1[i] + 0.587 * d1[i + 1] + 0.114 * d1[i + 2]);
-  }
-  const dhash = new Uint8Array(256);
-  let idx = 0;
-  for (let y = 0; y < 16; y++) {
-    for (let x = 0; x < 16; x++) {
-      dhash[idx++] = gray[y * 17 + x] < gray[y * 17 + x + 1] ? 1 : 0;
-    }
-  }
-
-  // 2) 12x12 normalised luminance vector (for correlation)
-  const c2 = document.createElement('canvas');
-  c2.width = 12; c2.height = 12;
-  const g2 = c2.getContext('2d', { willReadFrequently: true });
-  g2.drawImage(sourceCanvas, 0, 0, 12, 12);
-  const d2 = g2.getImageData(0, 0, 12, 12).data;
-  const vec = new Float32Array(144);
-  let mean = 0;
-  for (let i = 0; i < 144; i++) {
-    const lum = 0.299 * d2[i * 4] + 0.587 * d2[i * 4 + 1] + 0.114 * d2[i * 4 + 2];
-    vec[i] = lum;
-    mean += lum;
-  }
-  mean /= 144;
-  let norm = 0;
-  for (let i = 0; i < 144; i++) {
-    vec[i] -= mean;
-    norm += vec[i] * vec[i];
-  }
-  norm = Math.sqrt(norm) || 1;
-  for (let i = 0; i < 144; i++) vec[i] /= norm;
-
-  // 3) 4x4x4 RGB histogram (64 bins)
-  const c3 = document.createElement('canvas');
-  c3.width = 32; c3.height = 32;
-  const g3 = c3.getContext('2d', { willReadFrequently: true });
-  g3.drawImage(sourceCanvas, 0, 0, 32, 32);
-  const d3 = g3.getImageData(0, 0, 32, 32).data;
-  const hist = new Float32Array(64);
-  for (let i = 0; i < d3.length; i += 4) {
-    const r = Math.min(3, d3[i] >> 6);
-    const g = Math.min(3, d3[i + 1] >> 6);
-    const b = Math.min(3, d3[i + 2] >> 6);
-    hist[r * 16 + g * 4 + b] += 1;
-  }
-  const totalPx = 32 * 32;
-  for (let i = 0; i < 64; i++) hist[i] /= totalPx;
-  return { dhash, vec, hist };
-}
-
-function compareFingerprints(fpA, fpB) {
-  let hashMatches = 0;
-  for (let i = 0; i < 256; i++) {
-    if (fpA.dhash[i] === fpB.dhash[i]) hashMatches++;
-  }
-  const dhashSim = hashMatches / 256;
-  let dot = 0;
-  for (let i = 0; i < 144; i++) dot += fpA.vec[i] * fpB.vec[i];
-  const nccSim = Math.max(0, dot);
-  let histInt = 0;
-  for (let i = 0; i < 64; i++) histInt += Math.min(fpA.hist[i], fpB.hist[i]);
-  return (dhashSim * 0.35) + (nccSim * 0.45) + (histInt * 0.20);
-}
-
-function loadImageElement(src) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = src;
-  });
-}
-
-async function ensureTreasureFingerprint(treasure) {
-  const key = treasure.id + ':' + (treasure.markerDataUrl || '').slice(-32);
-  if (fingerprintCache.has(key)) return fingerprintCache.get(key);
-  const img = await loadImageElement(treasure.markerDataUrl);
-  const c = document.createElement('canvas');
-  c.width = 240; c.height = 240;
-  const ctx = c.getContext('2d');
-  ctx.drawImage(img, 0, 0, 240, 240);
-  const fp = extractFingerprintFromCanvas(c);
-  fingerprintCache.set(key, fp);
-  return fp;
-}
-
-async function matchCanvasAgainstTreasures(probeCanvas, threshold = 0.72) {
-  const active = state.treasures.filter(t => t.active && t.markerDataUrl);
-  if (!active.length) return { matched: null, score: 0 };
-
-  const probes = [extractFingerprintFromCanvas(probeCanvas)];
-  const minSide = Math.min(probeCanvas.width, probeCanvas.height);
-  if (minSide >= 64) {
-    const roi = document.createElement('canvas');
-    roi.width = 240; roi.height = 240;
-    const rctx = roi.getContext('2d');
-    const cropSize = minSide * 0.68;
-    const sx = (probeCanvas.width - cropSize) / 2;
-    const sy = (probeCanvas.height - cropSize) / 2;
-    rctx.drawImage(probeCanvas, sx, sy, cropSize, cropSize, 0, 0, 240, 240);
-    probes.push(extractFingerprintFromCanvas(roi));
-  }
-
-  let bestTreasure = null;
-  let bestScore = 0;
-  for (const t of active) {
-    try {
-      const tfp = await ensureTreasureFingerprint(t);
-      for (const pfp of probes) {
-        const s = compareFingerprints(pfp, tfp);
-        if (s > bestScore) {
-          bestScore = s;
-          bestTreasure = t;
+        // ---------------------------------------------------------------- storage
+        function loadStateFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return null;
+                return JSON.parse(raw);
+            } catch (err) {
+                return null;
+            }
         }
-      }
-    } catch (err) {
-      // ignore corrupt image
-    }
-  }
-  return { matched: bestScore >= threshold ? bestTreasure : null, score: bestScore };
-}
 
-// ---------------------------------------------------------------- audio
-let audioCtx = null;
-function playChime(type = 'found') {
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const now = audioCtx.currentTime;
-    const notes = type === 'winner'
-      ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
-      : type === 'found'
-        ? [523.25, 659.25, 783.99]
-        : [220, 185];
-    notes.forEach((freq, idx) => {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type === 'miss' ? 'sawtooth' : 'triangle';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.11);
-      gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
-      gain.gain.exponentialRampToValueAtTime(type === 'miss' ? 0.05 : 0.14, now + idx * 0.11 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + (type === 'winner' ? 0.48 : 0.3));
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now + idx * 0.11);
-      osc.stop(now + idx * 0.11 + 0.52);
-    });
-  } catch (e) {}
-}
+        function saveStateToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    treasures: state.treasures,
+                    users: state.users,
+                    discoveries: state.discoveries,
+                    adminPasswordHash: state.adminPasswordHash,
+                    eventTitle: state.eventTitle,
+                    eventStartedAt: state.eventStartedAt
+                }));
+            } catch (err) {
+                // stay in memory
+            }
+        }
 
-// ============================================================================
-// APPLICATION STATE
-// ============================================================================
-const state = {
-  view: 'auth', // auth | dashboard | scanner | leaderboard | discoveries | winner | admin-login | admin
-  authTab: 'login',
-  adminTab: 'treasures',
-  currentUser: null,
-  adminAuthed: false,
-  treasures: [],
-  users: [],
-  discoveries: [],
-  adminPasswordHash: simpleHash('admin123'),
-  eventTitle: 'Annual Campus Treasure Hunt 2026',
-  eventStartedAt: new Date().toISOString(),
-  stream: null,
-  facingMode: 'environment',
-  scanInterval: null,
-  isScanning: false,
-  lastMissToastAt: 0,
-  cameraError: null,
-  lastMatchScore: 0
-};
+        // Simple deterministic hash for demo local auth (use real auth + backend in production)
+        function simpleHash(str) {
+            let h = 2166136261;
+            for (let i = 0; i < str.length; i++) {
+                h ^= str.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return (h >>> 0).toString(16).padStart(8, '0');
+        }
 
-function buildDefaultTreasures() {
-  return DEFAULT_CAMPUS_LOCATIONS.map(item => ({
-    id: item.id,
-    name: item.name,
-    location: item.location,
-    message: item.message,
-    points: item.points,
-    active: item.active,
-    markerDataUrl: generateMarkerDataUrl(item),
-    treasureImageUrl: generateTreasureArtUrl(item),
-    createdAt: new Date().toISOString()
-  }));
-}
+        // ---------------------------------------------------------------- artwork
+        function generateMarkerDataUrl(treasure) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 360;
+            canvas.height = 360;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(180, 180, 20, 180, 180, 240);
+            grad.addColorStop(0, treasure.color);
+            grad.addColorStop(0.55, treasure.accent);
+            grad.addColorStop(1, '#040916');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 360, 360);
 
-function seedInitialState() {
-  const saved = loadStateFromStorage();
-  if (saved && Array.isArray(saved.treasures) && saved.treasures.length > 0) {
-    state.treasures = saved.treasures;
-    state.users = Array.isArray(saved.users) ? saved.users : [];
-    state.discoveries = Array.isArray(saved.discoveries) ? saved.discoveries : [];
-    state.adminPasswordHash = saved.adminPasswordHash || simpleHash('admin123');
-    state.eventTitle = saved.eventTitle || 'Annual Campus Treasure Hunt 2026';
-    state.eventStartedAt = saved.eventStartedAt || new Date().toISOString();
-  } else {
-    state.treasures = buildDefaultTreasures();
-    state.users = [];
-    state.discoveries = [];
-    saveStateToStorage();
-  }
-}
+            const seedInt = parseInt(simpleHash(treasure.id + ':' + treasure.symbol), 16);
+            for (let r = 0; r < 6; r++) {
+                for (let c = 0; c < 6; c++) {
+                    const bit = (seedInt >> ((r * 6 + c) % 28)) & 1;
+                    if (bit && (r === 0 || r === 5 || c === 0 || c === 5)) {
+                        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+                        ctx.fillRect(28 + c * 52, 28 + r * 52, 42, 42);
+                    }
+                }
+            }
+            ctx.fillStyle = '#071128';
+            ctx.beginPath();
+            ctx.arc(180, 180, 108, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = treasure.color;
+            ctx.stroke();
 
-// ============================================================================
-// SCORING, RANKING & CLAIM LOGIC
-// ============================================================================
-function getActiveTreasures() {
-  return state.treasures.filter(t => t.active);
-}
-function getUserDiscoveries(userId) {
-  return state.discoveries
-    .filter(d => d.userId === userId)
-    .sort((a, b) => new Date(b.discoveredAt) - new Date(a.discoveredAt));
-}
-function getUserStats(userId) {
-  const activeIds = new Set(getActiveTreasures().map(t => t.id));
-  const userDiscs = getUserDiscoveries(userId);
-  const uniqueActiveFound = userDiscs.filter(d => activeIds.has(d.treasureId));
-  const totalPoints = userDiscs.reduce((sum, d) => sum + Number(d.points || 0), 0);
-  const user = state.users.find(u => u.id === userId);
-  const startMs = user ? new Date(user.createdAt).getTime() : Date.now();
-  const totalActive = activeIds.size;
-  const completedAll = totalActive > 0 && uniqueActiveFound.length >= totalActive;
-  let completionTimeMs = null;
-  let completionAt = null;
-  if (completedAll && uniqueActiveFound.length > 0) {
-    const latestMs = Math.max(...uniqueActiveFound.map(d => new Date(d.discoveredAt).getTime()));
-    completionAt = new Date(latestMs).toISOString();
-    completionTimeMs = Math.max(1000, latestMs - startMs);
-  }
-  return {
-    foundCount: uniqueActiveFound.length,
-    totalActive,
-    totalPoints,
-    completedAll,
-    completionTimeMs,
-    completionAt,
-    discoveries: userDiscs
-  };
-}
-function formatDuration(ms) {
-  if (!ms && ms !== 0) return 'In progress';
-  const totalSec = Math.floor(ms / 1000);
-  const hrs = Math.floor(totalSec / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  if (hrs > 0) return `${hrs}h ${mins}m ${secs}s`;
-  if (mins > 0) return `${mins}m ${secs}s`;
-  return `${secs}s`;
-}
-function getLeaderboard() {
-  return state.users
-    .map(u => {
-      const stats = getUserStats(u.id);
-      return {
-        userId: u.id,
-        name: u.name,
-        email: u.email,
-        foundCount: stats.foundCount,
-        totalActive: stats.totalActive,
-        totalPoints: stats.totalPoints,
-        completedAll: stats.completedAll,
-        completionTimeMs: stats.completionTimeMs,
-        completionAt: stats.completionAt
-      };
-    })
-    .sort((a, b) => {
-      if (b.foundCount !== a.foundCount) return b.foundCount - a.foundCount;
-      if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
-      if (a.completionTimeMs !== null && b.completionTimeMs !== null) {
-        return a.completionTimeMs - b.completionTimeMs;
-      }
-      if (a.completionTimeMs !== null) return -1;
-      if (b.completionTimeMs !== null) return 1;
-      return a.name.localeCompare(b.name);
-    });
-}
-function verifyAndClaimTreasure(userId, treasureId) {
-  const user = state.users.find(u => u.id === userId);
-  if (!user) return { ok: false, reason: 'Please log in as a student first.' };
-  const treasure = state.treasures.find(t => t.id === treasureId && t.active);
-  if (!treasure) return { ok: false, reason: 'No treasure found here. Keep exploring!' };
-  const exists = state.discoveries.some(d => d.userId === userId && d.treasureId === treasureId);
-  if (exists) {
-    return { ok: false, duplicate: true, treasure, reason: `You already claimed "${treasure.name}". Keep exploring for the rest!` };
-  }
-  const record = {
-    userId,
-    treasureId: treasure.id,
-    points: Number(treasure.points),
-    discoveredAt: new Date().toISOString()
-  };
-  state.discoveries.push(record);
-  saveStateToStorage();
-  const stats = getUserStats(userId);
-  return { ok: true, treasure, record, completedAll: stats.completedAll, stats };
-}
+            const corners = [
+                [14, 14],
+                [312, 14],
+                [14, 312],
+                [312, 312]
+            ];
+            corners.forEach(([x, y], idx) => {
+                ctx.fillStyle = idx === 0 ? '#fde68a' : '#ffffff';
+                ctx.fillRect(x, y, 34, 34);
+                ctx.fillStyle = '#040916';
+                ctx.fillRect(x + 8, y + 8, 18, 18);
+            });
 
-// ============================================================================
-// UI HELPERS
-// ============================================================================
-function esc(str) {
-  return String(str ?? '').replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
-}
-function showToast(message, type = 'info') {
-  const container = document.getElementById('toast-container');
-  const colors = {
-    success: 'border-emerald-400/50 bg-emerald-950/90 text-emerald-100',
-    error: 'border-rose-400/50 bg-rose-950/90 text-rose-100',
-    gold: 'border-gold-400/60 bg-navy-900/95 text-gold-200',
-    info: 'border-sky-400/40 bg-navy-900/95 text-slate-100'
-  };
-  const el = document.createElement('div');
-  el.className = `pointer-events-auto rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
-  el.textContent = message;
-  container.appendChild(el);
-  setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(8px)';
-    setTimeout(() => el.remove(), 300);
-  }, 3600);
-}
-function openModal(html) {
-  const m = document.getElementById('modal-container');
-  m.innerHTML = html;
-  m.classList.remove('hidden');
-  m.classList.add('flex');
-  refreshIcons();
-}
-function closeModal() {
-  const m = document.getElementById('modal-container');
-  m.classList.add('hidden');
-  m.classList.remove('flex');
-  m.innerHTML = '';
-}
-function refreshIcons() {
-  if (window.lucide && typeof window.lucide.createIcons === 'function') {
-    window.lucide.createIcons();
-  }
-}
-function fireConfetti(big = false) {
-  if (typeof window.confetti !== 'function') return;
-  if (big) {
-    const end = Date.now() + 2600;
-    const frame = () => {
-      window.confetti({ particleCount: 6, angle: 60, spread: 58, origin: { x: 0 }, colors: ['#fbbf24', '#fde68a', '#38bdf8', '#34d399'] });
-      window.confetti({ particleCount: 6, angle: 120, spread: 58, origin: { x: 1 }, colors: ['#fbbf24', '#fde68a', '#f472b6', '#a78bfa'] });
-      if (Date.now() < end) requestAnimationFrame(frame);
-    };
-    frame();
-  } else {
-    window.confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 }, colors: ['#fbbf24', '#fde68a', '#f59e0b', '#34d399'] });
-  }
-}
+            ctx.fillStyle = treasure.color;
+            ctx.font = '800 54px Cinzel, Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(treasure.id.replace('TR-', ''), 180, 162);
+            ctx.fillStyle = '#fef08a';
+            ctx.font = '700 18px Inter, sans-serif';
+            ctx.fillText(String(treasure.symbol).slice(0, 8), 180, 212);
+            ctx.fillStyle = 'rgba(255,255,255,0.75)';
+            ctx.font = '600 12px Inter, sans-serif';
+            ctx.fillText('CAMPUS QUEST MARKER', 180, 240);
+            return canvas.toDataURL('image/png');
+        }
 
-// ============================================================================
-// CAMERA LIFECYCLE
-// ============================================================================
-function stopCamera() {
-  if (state.scanInterval) {
-    clearInterval(state.scanInterval);
-    state.scanInterval = null;
-  }
-  if (state.stream) {
-    state.stream.getTracks().forEach(track => track.stop());
-    state.stream = null;
-  }
-  state.isScanning = false;
-}
+        function generateTreasureArtUrl(treasure) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 400;
+            canvas.height = 280;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 400, 280);
+            grad.addColorStop(0, '#071128');
+            grad.addColorStop(0.5, treasure.accent);
+            grad.addColorStop(1, '#040916');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 400, 280);
 
-async function startCamera() {
-  stopCamera();
-  state.cameraError = null;
-  const video = document.getElementById('scanner-video');
-  const statusEl = document.getElementById('scanner-status');
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    state.cameraError = 'Camera API is unavailable on this browser or requires HTTPS. You can still scan a marker image below.';
-    renderScanner();
-    return;
-  }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: state.facingMode }, width: { ideal: 640 }, height: { ideal: 480 } },
-      audio: false
-    });
-    state.stream = stream;
-    if (video) {
-      video.srcObject = stream;
-      await video.play();
-    }
-    state.isScanning = true;
-    if (statusEl) statusEl.textContent = 'Live camera active — point at a campus treasure marker.';
-    startRecognitionLoop();
-  } catch (err) {
-    if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
-      state.cameraError = 'Camera permission denied. Allow camera access in your browser settings, or upload a photo of the marker to scan.';
-    } else {
-      state.cameraError = 'Could not access the camera on this device. Use the "Scan Marker Photo" option below to test image recognition.';
-    }
-    renderScanner();
-  }
-}
+            ctx.save();
+            ctx.translate(200, 130);
+            for (let i = 0; i < 16; i++) {
+                ctx.rotate(Math.PI / 8);
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(251, 191, 36, 0.14)' : 'rgba(255,255,255,0.03)';
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(-16, -240);
+                ctx.lineTo(16, -240);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
 
-let recognitionBusy = false;
-function startRecognitionLoop() {
-  if (state.scanInterval) clearInterval(state.scanInterval);
-  const captureCanvas = document.createElement('canvas');
-  captureCanvas.width = 240;
-  captureCanvas.height = 240;
-  const cctx = captureCanvas.getContext('2d', { willReadFrequently: true });
-  state.scanInterval = setInterval(async () => {
-    if (recognitionBusy || state.view !== 'scanner' || !state.isScanning) return;
-    const video = document.getElementById('scanner-video');
-    if (!video || video.readyState < 2) return;
-    recognitionBusy = true;
-    try {
-      const vw = video.videoWidth || 640;
-      const vh = video.videoHeight || 480;
-      const side = Math.min(vw, vh);
-      cctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, 240, 240);
-      const res = await matchCanvasAgainstTreasures(captureCanvas, 0.74);
-      state.lastMatchScore = res.score;
-      const confEl = document.getElementById('scanner-confidence');
-      if (confEl) confEl.textContent = `Match signal: ${Math.round(res.score * 100)}%`;
-      if (res.matched) handleScanResult(res.matched, res.score);
-    } catch (err) {
-      // ignore single frame error
-    } finally {
-      recognitionBusy = false;
-    }
-  }, 650);
-}
+            const halo = ctx.createRadialGradient(200, 128, 12, 200, 128, 92);
+            halo.addColorStop(0, treasure.color + 'cc');
+            halo.addColorStop(0.6, treasure.color + '33');
+            halo.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(200, 128, 92, 0, Math.PI * 2);
+            ctx.fill();
 
-function handleScanResult(treasure, score) {
-  if (!state.currentUser) return;
-  const claim = verifyAndClaimTreasure(state.currentUser.id, treasure.id);
-  if (claim.ok) {
-    stopCamera();
-    playChime(claim.completedAll ? 'winner' : 'found');
-    fireConfetti(claim.completedAll);
-    openTreasureFoundModal(claim.treasure, claim.completedAll, score);
-  } else if (claim.duplicate) {
-    const now = Date.now();
-    if (now - state.lastMissToastAt > 3500) {
-      state.lastMissToastAt = now;
-      showToast(claim.reason, 'gold');
-    }
-  }
-}
+            ctx.fillStyle = '#071128';
+            ctx.strokeStyle = treasure.color;
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(200, 128, 56, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fef08a';
+            ctx.font = '800 32px Cinzel, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(treasure.id).replace('TR-', '#'), 200, 122);
+            ctx.fillStyle = treasure.color;
+            ctx.font = '700 13px Inter, sans-serif';
+            ctx.fillText('+' + treasure.points + ' PTS', 200, 152);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 20px Cinzel, serif';
+            const nm = String(treasure.name);
+            ctx.fillText(nm.length > 26 ? nm.slice(0, 24) + '…' : nm, 200, 236);
+            return canvas.toDataURL('image/png');
+        }
 
-async function handlePhotoUploadScan(file) {
-  if (!file) return;
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await loadImageElement(url);
-    const c = document.createElement('canvas');
-    c.width = 240; c.height = 240;
-    c.getContext('2d').drawImage(img, 0, 0, 240, 240);
-    const res = await matchCanvasAgainstTreasures(c, 0.70);
-    state.lastMatchScore = res.score;
-    const confEl = document.getElementById('scanner-confidence');
-    if (confEl) confEl.textContent = `Match signal: ${Math.round(res.score * 100)}%`;
-    if (res.matched) {
-      handleScanResult(res.matched, res.score);
-    } else {
-      playChime('miss');
-      openNoTreasureModal(res.score);
-    }
-  } catch (err) {
-    showToast('Could not read the uploaded image file.', 'error');
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
+        // ============================================================================
+        // REAL CLIENT-SIDE IMAGE RECOGNITION (dHash + NCC + colour histogram)
+        // ============================================================================
+        const fingerprintCache = new Map();
 
-// ============================================================================
-// MODALS
-// ============================================================================
-function openTreasureFoundModal(treasure, completedAll, score) {
-  openModal(`
+        function extractFingerprintFromCanvas(sourceCanvas) {
+            // 1) 17x16 grayscale -> 256-bit dHash
+            const c1 = document.createElement('canvas');
+            c1.width = 17;
+            c1.height = 16;
+            const g1 = c1.getContext('2d', {
+                willReadFrequently: true
+            });
+            g1.drawImage(sourceCanvas, 0, 0, 17, 16);
+            const d1 = g1.getImageData(0, 0, 17, 16).data;
+            const gray = [];
+            for (let i = 0; i < d1.length; i += 4) {
+                gray.push(0.299 * d1[i] + 0.587 * d1[i + 1] + 0.114 * d1[i + 2]);
+            }
+            const dhash = new Uint8Array(256);
+            let idx = 0;
+            for (let y = 0; y < 16; y++) {
+                for (let x = 0; x < 16; x++) {
+                    dhash[idx++] = gray[y * 17 + x] < gray[y * 17 + x + 1] ? 1 : 0;
+                }
+            }
+
+            // 2) 12x12 normalised luminance vector (for correlation)
+            const c2 = document.createElement('canvas');
+            c2.width = 12;
+            c2.height = 12;
+            const g2 = c2.getContext('2d', {
+                willReadFrequently: true
+            });
+            g2.drawImage(sourceCanvas, 0, 0, 12, 12);
+            const d2 = g2.getImageData(0, 0, 12, 12).data;
+            const vec = new Float32Array(144);
+            let mean = 0;
+            for (let i = 0; i < 144; i++) {
+                const lum = 0.299 * d2[i * 4] + 0.587 * d2[i * 4 + 1] + 0.114 * d2[i * 4 + 2];
+                vec[i] = lum;
+                mean += lum;
+            }
+            mean /= 144;
+            let norm = 0;
+            for (let i = 0; i < 144; i++) {
+                vec[i] -= mean;
+                norm += vec[i] * vec[i];
+            }
+            norm = Math.sqrt(norm) || 1;
+            for (let i = 0; i < 144; i++) vec[i] /= norm;
+
+            // 3) 4x4x4 RGB histogram (64 bins)
+            const c3 = document.createElement('canvas');
+            c3.width = 32;
+            c3.height = 32;
+            const g3 = c3.getContext('2d', {
+                willReadFrequently: true
+            });
+            g3.drawImage(sourceCanvas, 0, 0, 32, 32);
+            const d3 = g3.getImageData(0, 0, 32, 32).data;
+            const hist = new Float32Array(64);
+            for (let i = 0; i < d3.length; i += 4) {
+                const r = Math.min(3, d3[i] >> 6);
+                const g = Math.min(3, d3[i + 1] >> 6);
+                const b = Math.min(3, d3[i + 2] >> 6);
+                hist[r * 16 + g * 4 + b] += 1;
+            }
+            const totalPx = 32 * 32;
+            for (let i = 0; i < 64; i++) hist[i] /= totalPx;
+            return {
+                dhash,
+                vec,
+                hist
+            };
+        }
+
+        function compareFingerprints(fpA, fpB) {
+            let hashMatches = 0;
+            for (let i = 0; i < 256; i++) {
+                if (fpA.dhash[i] === fpB.dhash[i]) hashMatches++;
+            }
+            const dhashSim = hashMatches / 256;
+            let dot = 0;
+            for (let i = 0; i < 144; i++) dot += fpA.vec[i] * fpB.vec[i];
+            const nccSim = Math.max(0, dot);
+            let histInt = 0;
+            for (let i = 0; i < 64; i++) histInt += Math.min(fpA.hist[i], fpB.hist[i]);
+            return (dhashSim * 0.35) + (nccSim * 0.45) + (histInt * 0.20);
+        }
+
+        function loadImageElement(src) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = src;
+            });
+        }
+
+        async function ensureTreasureFingerprint(treasure) {
+            const key = treasure.id + ':' + (treasure.markerDataUrl || '').slice(-32);
+            if (fingerprintCache.has(key)) return fingerprintCache.get(key);
+            const img = await loadImageElement(treasure.markerDataUrl);
+            const c = document.createElement('canvas');
+            c.width = 240;
+            c.height = 240;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, 240, 240);
+            const fp = extractFingerprintFromCanvas(c);
+            fingerprintCache.set(key, fp);
+            return fp;
+        }
+
+        async function matchCanvasAgainstTreasures(probeCanvas, threshold = 0.72) {
+            const active = state.treasures.filter(t => t.active && t.markerDataUrl);
+            if (!active.length) return {
+                matched: null,
+                score: 0
+            };
+
+            const probes = [extractFingerprintFromCanvas(probeCanvas)];
+            const minSide = Math.min(probeCanvas.width, probeCanvas.height);
+            if (minSide >= 64) {
+                const roi = document.createElement('canvas');
+                roi.width = 240;
+                roi.height = 240;
+                const rctx = roi.getContext('2d');
+                const cropSize = minSide * 0.68;
+                const sx = (probeCanvas.width - cropSize) / 2;
+                const sy = (probeCanvas.height - cropSize) / 2;
+                rctx.drawImage(probeCanvas, sx, sy, cropSize, cropSize, 0, 0, 240, 240);
+                probes.push(extractFingerprintFromCanvas(roi));
+            }
+
+            let bestTreasure = null;
+            let bestScore = 0;
+            for (const t of active) {
+                try {
+                    const tfp = await ensureTreasureFingerprint(t);
+                    for (const pfp of probes) {
+                        const s = compareFingerprints(pfp, tfp);
+                        if (s > bestScore) {
+                            bestScore = s;
+                            bestTreasure = t;
+                        }
+                    }
+                } catch (err) {
+                    // ignore corrupt image
+                }
+            }
+            return {
+                matched: bestScore >= threshold ? bestTreasure : null,
+                score: bestScore
+            };
+        }
+
+        // ---------------------------------------------------------------- audio
+        let audioCtx = null;
+
+        function playChime(type = 'found') {
+            try {
+                if (!audioCtx) audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const now = audioCtx.currentTime;
+                const notes = type === 'winner' ?
+                    [523.25, 659.25, 783.99, 1046.5, 1318.5] :
+                    type === 'found' ?
+                    [523.25, 659.25, 783.99] :
+                    [220, 185];
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = type === 'miss' ? 'sawtooth' : 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+                    gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+                    gain.gain.exponentialRampToValueAtTime(type === 'miss' ? 0.05 : 0.14, now + idx * 0.11 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + (type === 'winner' ? 0.48 : 0.3));
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.11);
+                    osc.stop(now + idx * 0.11 + 0.52);
+                });
+            } catch (e) {}
+        }
+
+        // ============================================================================
+        // APPLICATION STATE
+        // ============================================================================
+        const state = {
+            view: 'auth', // auth | dashboard | scanner | leaderboard | discoveries | winner | admin-login | admin
+            authTab: 'login',
+            adminTab: 'treasures',
+            currentUser: null,
+            adminAuthed: false,
+            treasures: [],
+            users: [],
+            discoveries: [],
+            adminPasswordHash: simpleHash('Riddhima20102009'),
+            eventTitle: 'Annual Campus Treasure Hunt 2026',
+            eventStartedAt: new Date().toISOString(),
+            stream: null,
+            facingMode: 'environment',
+            scanInterval: null,
+            isScanning: false,
+            lastMissToastAt: 0,
+            cameraError: null,
+            lastMatchScore: 0
+        };
+
+        function buildDefaultTreasures() {
+            return DEFAULT_CAMPUS_LOCATIONS.map(item => ({
+                id: item.id,
+                name: item.name,
+                location: item.location,
+                message: item.message,
+                points: item.points,
+                active: item.active,
+                markerDataUrl: generateMarkerDataUrl(item),
+                treasureImageUrl: generateTreasureArtUrl(item),
+                createdAt: new Date().toISOString()
+            }));
+        }
+
+        function seedInitialState() {
+            const saved = loadStateFromStorage();
+            if (saved && Array.isArray(saved.treasures) && saved.treasures.length > 0) {
+                state.treasures = saved.treasures;
+                state.users = Array.isArray(saved.users) ? saved.users : [];
+                state.discoveries = Array.isArray(saved.discoveries) ? saved.discoveries : [];
+                state.adminPasswordHash = saved.adminPasswordHash || simpleHash('Riddhima20102009');
+                state.eventTitle = saved.eventTitle || 'Annual Campus Treasure Hunt 2026';
+                state.eventStartedAt = saved.eventStartedAt || new Date().toISOString();
+            } else {
+                state.treasures = buildDefaultTreasures();
+                state.users = [];
+                state.discoveries = [];
+                saveStateToStorage();
+            }
+        }
+
+        // ============================================================================
+        // SCORING, RANKING & CLAIM LOGIC
+        // ============================================================================
+        function getActiveTreasures() {
+            return state.treasures.filter(t => t.active);
+        }
+
+        function getUserDiscoveries(userId) {
+            return state.discoveries
+                .filter(d => d.userId === userId)
+                .sort((a, b) => new Date(b.discoveredAt) - new Date(a.discoveredAt));
+        }
+
+        function getUserStats(userId) {
+            const activeIds = new Set(getActiveTreasures().map(t => t.id));
+            const userDiscs = getUserDiscoveries(userId);
+            const uniqueActiveFound = userDiscs.filter(d => activeIds.has(d.treasureId));
+            const totalPoints = userDiscs.reduce((sum, d) => sum + Number(d.points || 0), 0);
+            const user = state.users.find(u => u.id === userId);
+            const startMs = user ? new Date(user.createdAt).getTime() : Date.now();
+            const totalActive = activeIds.size;
+            const completedAll = totalActive > 0 && uniqueActiveFound.length >= totalActive;
+            let completionTimeMs = null;
+            let completionAt = null;
+            if (completedAll && uniqueActiveFound.length > 0) {
+                const latestMs = Math.max(...uniqueActiveFound.map(d => new Date(d.discoveredAt).getTime()));
+                completionAt = new Date(latestMs).toISOString();
+                completionTimeMs = Math.max(1000, latestMs - startMs);
+            }
+            return {
+                foundCount: uniqueActiveFound.length,
+                totalActive,
+                totalPoints,
+                completedAll,
+                completionTimeMs,
+                completionAt,
+                discoveries: userDiscs
+            };
+        }
+
+        function formatDuration(ms) {
+            if (!ms && ms !== 0) return 'In progress';
+            const totalSec = Math.floor(ms / 1000);
+            const hrs = Math.floor(totalSec / 3600);
+            const mins = Math.floor((totalSec % 3600) / 60);
+            const secs = totalSec % 60;
+            if (hrs > 0) return `${hrs}h ${mins}m ${secs}s`;
+            if (mins > 0) return `${mins}m ${secs}s`;
+            return `${secs}s`;
+        }
+
+        function getLeaderboard() {
+            return state.users
+                .map(u => {
+                    const stats = getUserStats(u.id);
+                    return {
+                        userId: u.id,
+                        name: u.name,
+                        email: u.email,
+                        foundCount: stats.foundCount,
+                        totalActive: stats.totalActive,
+                        totalPoints: stats.totalPoints,
+                        completedAll: stats.completedAll,
+                        completionTimeMs: stats.completionTimeMs,
+                        completionAt: stats.completionAt
+                    };
+                })
+                .sort((a, b) => {
+                    if (b.foundCount !== a.foundCount) return b.foundCount - a.foundCount;
+                    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+                    if (a.completionTimeMs !== null && b.completionTimeMs !== null) {
+                        return a.completionTimeMs - b.completionTimeMs;
+                    }
+                    if (a.completionTimeMs !== null) return -1;
+                    if (b.completionTimeMs !== null) return 1;
+                    return a.name.localeCompare(b.name);
+                });
+        }
+
+        function verifyAndClaimTreasure(userId, treasureId) {
+            const user = state.users.find(u => u.id === userId);
+            if (!user) return {
+                ok: false,
+                reason: 'Please log in as a student first.'
+            };
+            const treasure = state.treasures.find(t => t.id === treasureId && t.active);
+            if (!treasure) return {
+                ok: false,
+                reason: 'No treasure found here. Keep exploring!'
+            };
+            const exists = state.discoveries.some(d => d.userId === userId && d.treasureId === treasureId);
+            if (exists) {
+                return {
+                    ok: false,
+                    duplicate: true,
+                    treasure,
+                    reason: `You already claimed "${treasure.name}". Keep exploring for the rest!`
+                };
+            }
+            const record = {
+                userId,
+                treasureId: treasure.id,
+                points: Number(treasure.points),
+                discoveredAt: new Date().toISOString()
+            };
+            state.discoveries.push(record);
+            saveStateToStorage();
+            const stats = getUserStats(userId);
+            return {
+                ok: true,
+                treasure,
+                record,
+                completedAll: stats.completedAll,
+                stats
+            };
+        }
+
+        // ============================================================================
+        // UI HELPERS
+        // ============================================================================
+        function esc(str) {
+            return String(str ? ? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[c]));
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'border-emerald-400/50 bg-emerald-950/90 text-emerald-100',
+                error: 'border-rose-400/50 bg-rose-950/90 text-rose-100',
+                gold: 'border-gold-400/60 bg-navy-900/95 text-gold-200',
+                info: 'border-sky-400/40 bg-navy-900/95 text-slate-100'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(8px)';
+                setTimeout(() => el.remove(), 300);
+            }, 3600);
+        }
+
+        function openModal(html) {
+            const m = document.getElementById('modal-container');
+            m.innerHTML = html;
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            refreshIcons();
+        }
+
+        function closeModal() {
+            const m = document.getElementById('modal-container');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+            m.innerHTML = '';
+        }
+
+        function refreshIcons() {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        }
+
+        function fireConfetti(big = false) {
+            if (typeof window.confetti !== 'function') return;
+            if (big) {
+                const end = Date.now() + 2600;
+                const frame = () => {
+                    window.confetti({
+                        particleCount: 6,
+                        angle: 60,
+                        spread: 58,
+                        origin: {
+                            x: 0
+                        },
+                        colors: ['#fbbf24', '#fde68a', '#38bdf8', '#34d399']
+                    });
+                    window.confetti({
+                        particleCount: 6,
+                        angle: 120,
+                        spread: 58,
+                        origin: {
+                            x: 1
+                        },
+                        colors: ['#fbbf24', '#fde68a', '#f472b6', '#a78bfa']
+                    });
+                    if (Date.now() < end) requestAnimationFrame(frame);
+                };
+                frame();
+            } else {
+                window.confetti({
+                    particleCount: 90,
+                    spread: 75,
+                    origin: {
+                        y: 0.6
+                    },
+                    colors: ['#fbbf24', '#fde68a', '#f59e0b', '#34d399']
+                });
+            }
+        }
+
+        // ============================================================================
+        // CAMERA LIFECYCLE
+        // ============================================================================
+        function stopCamera() {
+            if (state.scanInterval) {
+                clearInterval(state.scanInterval);
+                state.scanInterval = null;
+            }
+            if (state.stream) {
+                state.stream.getTracks().forEach(track => track.stop());
+                state.stream = null;
+            }
+            state.isScanning = false;
+        }
+
+        async function startCamera() {
+            stopCamera();
+            state.cameraError = null;
+            const video = document.getElementById('scanner-video');
+            const statusEl = document.getElementById('scanner-status');
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                state.cameraError = 'Camera API is unavailable on this browser or requires HTTPS. You can still scan a marker image below.';
+                renderScanner();
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: {
+                            ideal: state.facingMode
+                        },
+                        width: {
+                            ideal: 640
+                        },
+                        height: {
+                            ideal: 480
+                        }
+                    },
+                    audio: false
+                });
+                state.stream = stream;
+                if (video) {
+                    video.srcObject = stream;
+                    await video.play();
+                }
+                state.isScanning = true;
+                if (statusEl) statusEl.textContent = 'Live camera active — point at a campus treasure marker.';
+                startRecognitionLoop();
+            } catch (err) {
+                if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+                    state.cameraError = 'Camera permission denied. Allow camera access in your browser settings, or upload a photo of the marker to scan.';
+                } else {
+                    state.cameraError = 'Could not access the camera on this device. Use the "Scan Marker Photo" option below to test image recognition.';
+                }
+                renderScanner();
+            }
+        }
+
+        let recognitionBusy = false;
+
+        function startRecognitionLoop() {
+            if (state.scanInterval) clearInterval(state.scanInterval);
+            const captureCanvas = document.createElement('canvas');
+            captureCanvas.width = 240;
+            captureCanvas.height = 240;
+            const cctx = captureCanvas.getContext('2d', {
+                willReadFrequently: true
+            });
+            state.scanInterval = setInterval(async() => {
+                if (recognitionBusy || state.view !== 'scanner' || !state.isScanning) return;
+                const video = document.getElementById('scanner-video');
+                if (!video || video.readyState < 2) return;
+                recognitionBusy = true;
+                try {
+                    const vw = video.videoWidth || 640;
+                    const vh = video.videoHeight || 480;
+                    const side = Math.min(vw, vh);
+                    cctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, 240, 240);
+                    const res = await matchCanvasAgainstTreasures(captureCanvas, 0.74);
+                    state.lastMatchScore = res.score;
+                    const confEl = document.getElementById('scanner-confidence');
+                    if (confEl) confEl.textContent = `Match signal: ${Math.round(res.score * 100)}%`;
+                    if (res.matched) handleScanResult(res.matched, res.score);
+                } catch (err) {
+                    // ignore single frame error
+                } finally {
+                    recognitionBusy = false;
+                }
+            }, 650);
+        }
+
+        function handleScanResult(treasure, score) {
+            if (!state.currentUser) return;
+            const claim = verifyAndClaimTreasure(state.currentUser.id, treasure.id);
+            if (claim.ok) {
+                stopCamera();
+                playChime(claim.completedAll ? 'winner' : 'found');
+                fireConfetti(claim.completedAll);
+                openTreasureFoundModal(claim.treasure, claim.completedAll, score);
+            } else if (claim.duplicate) {
+                const now = Date.now();
+                if (now - state.lastMissToastAt > 3500) {
+                    state.lastMissToastAt = now;
+                    showToast(claim.reason, 'gold');
+                }
+            }
+        }
+
+        async function handlePhotoUploadScan(file) {
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            try {
+                const img = await loadImageElement(url);
+                const c = document.createElement('canvas');
+                c.width = 240;
+                c.height = 240;
+                c.getContext('2d').drawImage(img, 0, 0, 240, 240);
+                const res = await matchCanvasAgainstTreasures(c, 0.70);
+                state.lastMatchScore = res.score;
+                const confEl = document.getElementById('scanner-confidence');
+                if (confEl) confEl.textContent = `Match signal: ${Math.round(res.score * 100)}%`;
+                if (res.matched) {
+                    handleScanResult(res.matched, res.score);
+                } else {
+                    playChime('miss');
+                    openNoTreasureModal(res.score);
+                }
+            } catch (err) {
+                showToast('Could not read the uploaded image file.', 'error');
+            } finally {
+                URL.revokeObjectURL(url);
+            }
+        }
+
+        // ============================================================================
+        // MODALS
+        // ============================================================================
+        function openTreasureFoundModal(treasure, completedAll, score) {
+            openModal(`
     <div class="glass-card relative w-full max-w-md rounded-3xl p-6 text-center shadow-gold-lg">
       <div class="mx-auto mb-3 inline-flex items-center gap-1.5 rounded-full bg-gold-500/20 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-gold-300 border border-gold-400/30">
         <i data-lucide="sparkles" class="h-3.5 w-3.5"></i> Match ${Math.round(score * 100)}%
@@ -1795,6 +2051,7 @@ try {
   document.getElementById('app-root').innerHTML =
     '<div class="glass-card rounded-2xl p-6 text-sm text-rose-200">Something went wrong while starting the app: ' + esc(err && err.message) + '</div>';
 }
-</script>
+    </script>
 </body>
+
 </html>
