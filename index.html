@@ -8,6 +8,7 @@
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -302,6 +303,9 @@
         }
 
         function saveStateToStorage() {
+            // In multi-device cloud mode PostgreSQL is the single source of truth:
+            // never mirror game state into localStorage.
+            if (cloud.enabled) return;
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify({
                     treasures: state.treasures,
@@ -660,6 +664,9 @@
                 message: item.message,
                 points: item.points,
                 active: item.active,
+                color: item.color,
+                accent: item.accent,
+                symbol: item.symbol,
                 markerDataUrl: generateMarkerDataUrl(item),
                 treasureImageUrl: generateTreasureArtUrl(item),
                 createdAt: new Date().toISOString()
@@ -801,10 +808,436 @@
         }
 
         // ============================================================================
+        // CLOUD SYNC LAYER (Supabase Auth + Vercel Serverless API + PostgreSQL)
+        // When /api/config reports a configured Supabase project the app runs in
+        // "cloud" mode: accounts, discoveries, scoring, leaderboard and admin data
+        // all live in PostgreSQL and are shared between devices. Otherwise the
+        // original localStorage engine remains in use (local / offline fallback).
+        // ============================================================================
+        const ADMIN_TOKEN_STORAGE_KEY = 'treasure_hunt_admin_token_v1';
+        const cloud = {
+            enabled: false,
+            client: null,
+            session: null,
+            adminToken: null,
+            claimInFlight: false,
+            syncTimer: null,
+            syncing: false,
+            lastSignature: '',
+            pollMs: 12000
+        };
+
+        function cloudSignature() {
+            return JSON.stringify({
+                t: state.treasures,
+                u: state.users,
+                d: state.discoveries,
+                e: state.eventTitle,
+                s: state.eventStartedAt
+            });
+        }
+
+        function currentAccessToken() {
+            return cloud.session && cloud.session.access_token ? cloud.session.access_token : null;
+        }
+
+        function getCloudUser(session) {
+            if (!session || !session.user) return null;
+            const u = session.user;
+            const meta = u.user_metadata || {};
+            return {
+                id: u.id,
+                name: meta.full_name || meta.name || (u.email ? u.email.split('@')[0] : 'Explorer'),
+                email: u.email || '',
+                createdAt: u.created_at || new Date().toISOString()
+            };
+        }
+
+        async function apiFetch(path, options = {}) {
+            const headers = Object.assign({}, options.headers || {});
+            if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+            if (options.userToken) headers['Authorization'] = 'Bearer ' + options.userToken;
+            if (options.admin && cloud.adminToken) headers['X-Admin-Token'] = cloud.adminToken;
+            const res = await fetch(path, {
+                method: options.method || 'GET',
+                headers,
+                body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+                cache: 'no-store'
+            });
+            let data = null;
+            try { data = await res.json(); } catch (_) { data = null; }
+            return { res, data };
+        }
+
+        async function initCloud() {
+            try {
+                const { res, data } = await apiFetch('/api/config');
+                if (!res.ok || !data || !data.cloudEnabled || !data.supabaseUrl || !data.supabaseAnonKey) {
+                    cloud.enabled = false;
+                    return false;
+                }
+                if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+                    console.warn('Supabase JS library unavailable; running in local mode.');
+                    cloud.enabled = false;
+                    return false;
+                }
+                cloud.client = window.supabase.createClient(data.supabaseUrl, data.supabaseAnonKey, {
+                    auth: {
+                        persistSession: true,
+                        autoRefreshToken: true,
+                        detectSessionInUrl: false,
+                        storageKey: 'treasure_hunt_cloud_auth'
+                    }
+                });
+                cloud.pollMs = Math.max(4000, Number(data.pollIntervalMs) || 12000);
+                cloud.enabled = true;
+                cloud.adminToken = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || null;
+                cloud.client.auth.onAuthStateChange((event, session) => {
+                    cloud.session = session || null;
+                    if (event === 'SIGNED_OUT') {
+                        cloud.session = null;
+                        if (state.currentUser) state.currentUser = null;
+                    }
+                });
+                const { data: sessData } = await cloud.client.auth.getSession();
+                cloud.session = (sessData && sessData.session) || null;
+                return true;
+            } catch (err) {
+                console.warn('Cloud init failed:', err && err.message);
+                cloud.enabled = false;
+                return false;
+            }
+        }
+
+        function applyCloudSnapshot(data, { fromAdmin = false } = {}) {
+            const previous = state.treasures || [];
+            state.eventTitle = data.eventTitle || state.eventTitle;
+            state.eventStartedAt = data.eventStartedAt || state.eventStartedAt;
+            state.treasures = Array.isArray(data.treasures) ? data.treasures : [];
+            state.users = Array.isArray(data.users) ? data.users : [];
+            state.discoveries = Array.isArray(data.discoveries) ? data.discoveries : [];
+
+            if (!fromAdmin) {
+                if (data.me) {
+                    state.currentUser = { id: data.me.id, name: data.me.name, email: data.me.email, createdAt: data.me.createdAt };
+                } else if (!currentAccessToken()) {
+                    state.currentUser = null;
+                }
+            }
+
+            // Only invalidate cached fingerprints for markers that actually changed,
+            // so background sync never forces expensive re-hashing during a scan.
+            const prevById = new Map(previous.map(t => [t.id, t]));
+            const nextIds = new Set();
+            for (const t of state.treasures) {
+                nextIds.add(t.id);
+                const old = prevById.get(t.id);
+                if (!old || old.markerDataUrl !== t.markerDataUrl) {
+                    for (const k of Array.from(fingerprintCache.keys())) {
+                        if (k.startsWith(t.id + ':')) fingerprintCache.delete(k);
+                    }
+                }
+            }
+            for (const old of previous) {
+                if (!nextIds.has(old.id)) {
+                    for (const k of Array.from(fingerprintCache.keys())) {
+                        if (k.startsWith(old.id + ':')) fingerprintCache.delete(k);
+                    }
+                }
+            }
+            cloud.lastSignature = cloudSignature();
+        }
+
+        async function refreshCloudSession() {
+            if (!cloud.client) return;
+            try {
+                const { data } = await cloud.client.auth.getSession();
+                cloud.session = (data && data.session) || null;
+            } catch (_) { /* keep previous session */ }
+        }
+
+        async function syncCloudState({ force = false, silent = false } = {}) {
+            if (!cloud.enabled) return false;
+            if (!force && state.adminAuthed) return false;
+            if (cloud.syncing) return false;
+            cloud.syncing = true;
+            try {
+                await refreshCloudSession();
+                const token = currentAccessToken();
+                const { res, data } = await apiFetch('/api/state', { userToken: token || undefined });
+                if (res.status === 401) {
+                    // Expired / revoked session: drop it and fall back to anonymous state.
+                    if (cloud.client) { try { await cloud.client.auth.signOut(); } catch (_) {} }
+                    cloud.session = null;
+                    if (state.currentUser) {
+                        state.currentUser = null;
+                        if (!silent) showToast('Your session expired. Please log in again.', 'error');
+                    }
+                    const anon = await apiFetch('/api/state');
+                    if (anon.res.ok && anon.data) {
+                        applyCloudSnapshot(anon.data);
+                        return true;
+                    }
+                    return false;
+                }
+                if (!res.ok || !data) throw new Error((data && data.message) || ('HTTP ' + res.status));
+                applyCloudSnapshot(data);
+                return true;
+            } catch (err) {
+                if (!silent) console.warn('Cloud sync failed:', err && err.message);
+                return false;
+            } finally {
+                cloud.syncing = false;
+            }
+        }
+
+        async function syncAdminState({ silent = false, redirectOnFail = true } = {}) {
+            if (!cloud.enabled || !cloud.adminToken) return false;
+            try {
+                const { res, data } = await apiFetch('/api/admin/state', { admin: true });
+                if (res.status === 401) {
+                    cloud.adminToken = null;
+                    sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+                    if (state.adminAuthed) {
+                        state.adminAuthed = false;
+                        if (!silent) showToast('Admin session expired. Please unlock again.', 'error');
+                        if (redirectOnFail) navigate('admin-login');
+                    }
+                    return false;
+                }
+                if (!res.ok || !data) throw new Error((data && data.message) || ('HTTP ' + res.status));
+                applyCloudSnapshot(data, { fromAdmin: true });
+                return true;
+            } catch (err) {
+                if (!silent) {
+                    console.warn('Admin sync failed:', err && err.message);
+                    showToast('Could not load admin data from the cloud.', 'error');
+                }
+                return false;
+            }
+        }
+
+        async function claimCloudTreasure(treasureId) {
+            if (!cloud.enabled || !state.currentUser) {
+                return { ok: false, code: 'not_authenticated', reason: 'Please log in as a student first.' };
+            }
+            if (cloud.claimInFlight) return { ok: false, code: 'busy' };
+            cloud.claimInFlight = true;
+            try {
+                await refreshCloudSession();
+                const token = currentAccessToken();
+                if (!token) {
+                    showToast('Please log in again to claim treasures.', 'error');
+                    navigate('auth');
+                    return { ok: false, code: 'not_authenticated' };
+                }
+                const { res, data } = await apiFetch('/api/claim', {
+                    method: 'POST',
+                    userToken: token,
+                    body: { treasureId: treasureId }
+                });
+                if (res.status === 401) {
+                    if (cloud.client) { try { await cloud.client.auth.signOut(); } catch (_) {} }
+                    cloud.session = null;
+                    state.currentUser = null;
+                    showToast('Your session expired. Please log in again.', 'error');
+                    navigate('auth');
+                    return { ok: false, code: 'unauthorized' };
+                }
+                if (res.status === 409 && data && data.code === 'already_claimed') {
+                    // Another device (or an earlier scan) already claimed it: pull the latest truth.
+                    await syncCloudState({ force: true, silent: true });
+                    const tName = data.treasure && data.treasure.name ? data.treasure.name : 'this treasure';
+                    return {
+                        ok: false,
+                        duplicate: true,
+                        code: 'already_claimed',
+                        treasure: data.treasure,
+                        reason: `You already claimed "${tName}". Keep exploring for the rest!`
+                    };
+                }
+                if (!res.ok || !data || !data.ok) {
+                    showToast((data && data.message) || 'Could not verify that claim. Please try again.', 'error');
+                    return { ok: false, code: (data && data.code) || 'error' };
+                }
+
+                // Optimistic local merge so the UI stays correct even if the refresh below fails.
+                if (data.treasure) {
+                    const idx = state.treasures.findIndex(x => x.id === data.treasure.id);
+                    if (idx >= 0) state.treasures[idx] = Object.assign({}, state.treasures[idx], data.treasure);
+                }
+                if (data.record && !state.discoveries.some(d => d.userId === data.record.userId && d.treasureId === data.record.treasureId)) {
+                    state.discoveries.unshift(data.record);
+                }
+                await syncCloudState({ force: true, silent: true });
+                const stats = state.currentUser ? getUserStats(state.currentUser.id) : { completedAll: false };
+                return { ok: true, treasure: data.treasure, record: data.record, completedAll: stats.completedAll, stats };
+            } catch (err) {
+                showToast('Network error while claiming. Check your connection and try again.', 'error');
+                return { ok: false, code: 'network_error' };
+            } finally {
+                cloud.claimInFlight = false;
+            }
+        }
+
+        async function adminAction(path, payload) {
+            if (!cloud.enabled) return { ok: false };
+            try {
+                const { res, data } = await apiFetch(path, { method: 'POST', admin: true, body: payload });
+                if (res.status === 401) {
+                    state.adminAuthed = false;
+                    cloud.adminToken = null;
+                    sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+                    showToast('Admin session expired. Please unlock again.', 'error');
+                    navigate('admin-login');
+                    return { ok: false, status: 401 };
+                }
+                if (!res.ok || !data || data.ok === false) {
+                    showToast((data && data.message) || 'Admin action failed. Please try again.', 'error');
+                    return { ok: false, status: res.status, data };
+                }
+                const synced = await syncAdminState({ silent: true, redirectOnFail: false });
+                if (!synced) showToast('Action saved, but refreshing admin data failed. Pull to retry.', 'error');
+                return { ok: true, data };
+            } catch (err) {
+                showToast('Network error while saving. Please try again.', 'error');
+                return { ok: false };
+            }
+        }
+
+        async function logoutCloud() {
+            try { if (cloud.client) await cloud.client.auth.signOut(); } catch (_) {}
+            cloud.session = null;
+            state.currentUser = null;
+            if (!state.adminAuthed) await syncCloudState({ silent: true });
+        }
+
+        function authErrorMessage(error) {
+            const m = String((error && (error.message || error.error_description || error.msg)) || '');
+            if (/already registered|already exists|user already/i.test(m)) return 'An account with this college email already exists. Please log in.';
+            if (/invalid login credentials/i.test(m)) return 'Invalid email or password. Create an account if you are new.';
+            if (/email not confirmed/i.test(m)) return 'Please confirm your email address first, then log in.';
+            if (/password should be at least|password.*characters/i.test(m)) return 'Password is too short. Use at least 6 characters.';
+            if (/rate limit|too many/i.test(m)) return 'Too many attempts. Please wait a moment and try again.';
+            if (/fetch|network|failed to fetch/i.test(m)) return 'Network error. Check your connection and try again.';
+            return m || 'Authentication failed. Please try again.';
+        }
+
+        async function backgroundSync() {
+            if (!cloud.enabled || document.visibilityState !== 'visible') return;
+            if (cloud.claimInFlight || cloud.syncing) return;
+            if (state.view === 'scanner' || state.view === 'auth' || state.view === 'admin-login') return;
+
+            if (state.adminAuthed) {
+                if (state.view !== 'admin') return;
+                const modalOpen = document.querySelector('#modal-container:not(.hidden)');
+                if (modalOpen) return;
+                const before = cloud.lastSignature;
+                const ok = await syncAdminState({ silent: true, redirectOnFail: false });
+                if (ok && cloud.lastSignature !== before && ['students', 'winners'].includes(state.adminTab)) {
+                    renderAdmin();
+                    refreshIcons();
+                }
+                return;
+            }
+
+            if (!['dashboard', 'leaderboard', 'discoveries', 'winner'].includes(state.view)) return;
+            if (!state.currentUser) return;
+            const before = cloud.lastSignature;
+            const ok = await syncCloudState({ silent: true });
+            if (ok && cloud.lastSignature !== before && state.currentUser &&
+                ['dashboard', 'leaderboard', 'discoveries', 'winner'].includes(state.view)) {
+                render();
+                refreshIcons();
+            }
+        }
+
+        function startCloudSync() {
+            if (cloud.syncTimer) clearInterval(cloud.syncTimer);
+            cloud.syncTimer = setInterval(backgroundSync, cloud.pollMs);
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') backgroundSync(); });
+            window.addEventListener('focus', () => { backgroundSync(); });
+        }
+
+        async function handleLogoutClick() {
+            stopCamera();
+            if (cloud.enabled) {
+                await logoutCloud();
+                showToast('Logged out successfully.', 'info');
+                navigate('auth');
+                return;
+            }
+            state.currentUser = null;
+            showToast('Logged out successfully.', 'info');
+            navigate('auth');
+        }
+
+        async function boot() {
+            const root = document.getElementById('app-root');
+            root.innerHTML = `
+              <div class="glass-card mx-auto max-w-md rounded-3xl p-8 text-center space-y-3">
+                <i data-lucide="loader-circle" class="h-8 w-8 mx-auto text-gold-300 animate-spin"></i>
+                <p class="text-sm text-slate-300">Waking up the treasure vault…</p>
+              </div>`;
+            refreshIcons();
+
+            let cloudReady = false;
+            try { cloudReady = await initCloud(); } catch (_) { cloudReady = false; }
+
+            if (cloudReady) {
+                try {
+                    const ok = await syncCloudState({ force: true, silent: true });
+                    if (!ok) {
+                        renderCloudUnavailable('Could not load the treasure hunt from the cloud. Check your connection and try again.');
+                        return;
+                    }
+                    if (cloud.adminToken) {
+                        const adminOk = await syncAdminState({ silent: true, redirectOnFail: false });
+                        if (adminOk) {
+                            state.adminAuthed = true;
+                        } else {
+                            cloud.adminToken = null;
+                            sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+                        }
+                    }
+                    if (state.adminAuthed) state.view = 'admin';
+                    else if (state.currentUser) state.view = 'dashboard';
+                    else state.view = 'auth';
+                    startCloudSync();
+                    render();
+                    return;
+                } catch (err) {
+                    console.error('Cloud boot failed:', err);
+                    renderCloudUnavailable('Could not load the treasure hunt from the cloud.');
+                    return;
+                }
+            }
+
+            // Local / offline mode: original localStorage behaviour, untouched.
+            seedInitialState();
+            render();
+        }
+
+        function renderCloudUnavailable(message) {
+            const root = document.getElementById('app-root');
+            if (!root) return;
+            root.innerHTML = `
+              <div class="glass-card max-w-lg mx-auto rounded-3xl p-8 text-center space-y-4">
+                <i data-lucide="cloud-off" class="h-10 w-10 mx-auto text-rose-300"></i>
+                <h1 class="font-display text-xl font-bold text-white">Cloud service unavailable</h1>
+                <p class="text-sm text-slate-300">${esc(message || 'Please try again in a moment.')}</p>
+                <button id="cloud-retry-btn" class="btn-gold rounded-xl px-5 py-2.5 text-sm font-bold">Retry</button>
+              </div>`;
+            refreshIcons();
+            const btn = document.getElementById('cloud-retry-btn');
+            if (btn) btn.addEventListener('click', () => { boot(); });
+        }
+
+        // ============================================================================
         // UI HELPERS
         // ============================================================================
         function esc(str) {
-            return String(str ? ? '').replace(/[&<>"']/g, c => ({
+            return String(str ?? '').replace(/[&<>"']/g, c => ({
                 '&': '&amp;',
                 '<': '&lt;',
                 '>': '&gt;',
@@ -982,9 +1415,27 @@
             }, 650);
         }
 
-        function handleScanResult(treasure, score) {
+        async function handleScanResult(treasure, score) {
             if (!state.currentUser) return;
-            const claim = verifyAndClaimTreasure(state.currentUser.id, treasure.id);
+            let claim;
+            if (cloud.enabled) {
+                if (cloud.claimInFlight) return;
+                // Fast local duplicate check (state is kept fresh by polling + post-claim sync).
+                // The database still enforces uniqueness authoritatively.
+                if (state.discoveries.some(d => d.userId === state.currentUser.id && d.treasureId === treasure.id)) {
+                    const now = Date.now();
+                    if (now - state.lastMissToastAt > 3500) {
+                        state.lastMissToastAt = now;
+                        const known = state.treasures.find(t => t.id === treasure.id);
+                        showToast(`You already claimed "${(known && known.name) || 'this treasure'}". Keep exploring for the rest!`, 'gold');
+                    }
+                    return;
+                }
+                claim = await claimCloudTreasure(treasure.id);
+                if (claim.code === 'busy' || claim.code === 'unauthorized' || claim.code === 'not_authenticated') return;
+            } else {
+                claim = verifyAndClaimTreasure(state.currentUser.id, treasure.id);
+            }
             if (claim.ok) {
                 stopCamera();
                 playChime(claim.completedAll ? 'winner' : 'found');
@@ -1163,7 +1614,7 @@ function openTreasureEditorModal(treasure = null) {
     r.onload = () => { uploadedArt = r.result; showToast('Reward image loaded.', 'info'); };
     r.readAsDataURL(f);
   });
-  document.getElementById('treasure-form').addEventListener('submit', (e) => {
+  document.getElementById('treasure-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const id = String(fd.get('id')).trim().toUpperCase();
@@ -1179,6 +1630,18 @@ function openTreasureEditorModal(treasure = null) {
     const paletteItem = { id, name, location, points, color: '#fbbf24', accent: '#78350f', symbol: name.slice(0, 6).toUpperCase() || 'QUEST' };
     const finalMarker = uploadedMarker || generateMarkerDataUrl(paletteItem);
     const finalArt = uploadedArt || generateTreasureArtUrl(paletteItem);
+
+    if (cloud.enabled) {
+      const payload = { id, name, location, message, points, active, markerDataUrl: finalMarker, treasureImageUrl: finalArt, color: paletteItem.color, accent: paletteItem.accent, symbol: paletteItem.symbol };
+      const result = await adminAction('/api/admin/treasures', { action: isEdit ? 'update' : 'create', treasure: payload });
+      if (!result.ok) return;
+      fingerprintCache.clear();
+      closeModal();
+      showToast(isEdit ? `Updated "${name}". Changes are live immediately.` : `Registered new treasure "${name}".`, 'success');
+      render();
+      return;
+    }
+
     if (isEdit) {
       const idx = state.treasures.findIndex(x => x.id === id);
       if (idx >= 0) {
@@ -1239,12 +1702,7 @@ function renderNav() {
     btn.addEventListener('click', () => navigate(btn.dataset.nav));
   });
   const lo = document.getElementById('logout-btn');
-  if (lo) lo.addEventListener('click', () => {
-    stopCamera();
-    state.currentUser = null;
-    showToast('Logged out successfully.', 'info');
-    navigate('auth');
-  });
+  if (lo) lo.addEventListener('click', () => { handleLogoutClick(); });
 }
 
 function render() {
@@ -1300,6 +1758,10 @@ function renderAuth() {
 
       <div class="lg:col-span-6">
         <div class="glass-card mx-auto max-w-md rounded-3xl p-6 sm:p-8 shadow-gold">
+          ${cloud.enabled ? `
+            <div class="mb-4 flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-[11px] font-semibold text-emerald-300">
+              <i data-lucide="cloud" class="h-3.5 w-3.5"></i> Cloud sync active — sign in from any device
+            </div>` : ''}
           <div class="flex rounded-2xl bg-navy-950/90 p-1 border border-slate-800 mb-6">
             <button id="tab-login" class="flex-1 rounded-xl py-2.5 text-sm font-semibold transition ${!isReg ? 'bg-gold-500 text-navy-950 shadow' : 'text-slate-300 hover:text-white'}">Student Login</button>
             <button id="tab-register" class="flex-1 rounded-xl py-2.5 text-sm font-semibold transition ${isReg ? 'bg-gold-500 text-navy-950 shadow' : 'text-slate-300 hover:text-white'}">Create Account</button>
@@ -1316,7 +1778,7 @@ function renderAuth() {
             </div>
             <div>
               <label class="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
-              <input name="password" type="password" required minlength="4" placeholder="Enter your password" class="w-full rounded-xl border border-slate-700 bg-navy-950/85 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-gold-400 focus:outline-none" />
+              <input name="password" type="password" required minlength="6" placeholder="Enter your password" class="w-full rounded-xl border border-slate-700 bg-navy-950/85 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-gold-400 focus:outline-none" />
             </div>
             <button type="submit" class="btn-gold w-full rounded-xl py-3.5 text-sm font-bold tracking-wide">
               ${isReg ? 'Create Student Account & Start' : 'Login to Treasure Hunt'}
@@ -1337,12 +1799,69 @@ function renderAuth() {
   document.getElementById('tab-register').addEventListener('click', () => { state.authTab = 'register'; renderAuth(); refreshIcons(); });
   document.getElementById('goto-admin-link').addEventListener('click', () => navigate(state.adminAuthed ? 'admin' : 'admin-login'));
 
-  document.getElementById('auth-form').addEventListener('submit', (e) => {
+  document.getElementById('auth-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const name = String(fd.get('name') || '').trim();
     const email = String(fd.get('email')).trim().toLowerCase();
-    const passHash = simpleHash(String(fd.get('password')));
+    const rawPassword = String(fd.get('password'));
+
+    if (cloud.enabled) {
+      if (isReg && !name) {
+        showToast('Please enter your student name.', 'error');
+        return;
+      }
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalLabel = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = isReg ? 'Creating account…' : 'Logging in…';
+      }
+      const restoreBtn = () => { if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = originalLabel; } };
+      try {
+        let authResult;
+        if (isReg) {
+          authResult = await cloud.client.auth.signUp({
+            email,
+            password: rawPassword,
+            options: { data: { full_name: name } }
+          });
+        } else {
+          authResult = await cloud.client.auth.signInWithPassword({ email, password: rawPassword });
+        }
+        if (authResult.error) {
+          showToast(authErrorMessage(authResult.error), isReg && /already/i.test(String(authResult.error.message || '')) ? 'gold' : 'error');
+          restoreBtn();
+          return;
+        }
+        const session = authResult.data && authResult.data.session;
+        if (!session) {
+          // Supabase email-confirmation flow is enabled for this project.
+          showToast('Account created! Check your college email to confirm your account, then log in here.', 'gold');
+          state.authTab = 'login';
+          renderAuth();
+          refreshIcons();
+          return;
+        }
+        cloud.session = session;
+        const ok = await syncCloudState({ force: true, silent: true });
+        if (!ok || !state.currentUser) {
+          showToast('Signed in, but your progress could not be loaded. Please try again.', 'error');
+          try { await cloud.client.auth.signOut(); } catch (_) {}
+          cloud.session = null;
+          restoreBtn();
+          return;
+        }
+        showToast(isReg ? `Welcome aboard, ${state.currentUser.name}! Let the hunt begin.` : `Welcome back, ${state.currentUser.name}!`, isReg ? 'gold' : 'success');
+        navigate('dashboard');
+      } catch (err) {
+        showToast('Network error during authentication. Please try again.', 'error');
+        restoreBtn();
+      }
+      return;
+    }
+
+    const passHash = simpleHash(rawPassword);
     if (isReg) {
       if (state.users.some(u => u.email === email)) {
         showToast('An account with this college email already exists. Please log in.', 'error');
@@ -1794,9 +2313,42 @@ function renderAdminLogin() {
       </form>
     </div>
   `;
-  document.getElementById('admin-login-form').addEventListener('submit', (e) => {
+  document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const pw = String(new FormData(e.target).get('password'));
+    if (cloud.enabled) {
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalLabel = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Unlocking…'; }
+      try {
+        const { res, data } = await apiFetch('/api/admin/login', { method: 'POST', body: { passphrase: pw } });
+        if (!res.ok || !data || !data.ok) {
+          if (res.status === 503) showToast('Admin access is not configured on this deployment yet.', 'error');
+          else if (res.status === 429) showToast('Too many attempts. Please wait a few minutes and try again.', 'error');
+          else showToast('Incorrect administrator passphrase.', 'error');
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = originalLabel; }
+          return;
+        }
+        cloud.adminToken = data.token;
+        sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, data.token);
+        state.adminAuthed = true;
+        const loaded = await syncAdminState({ silent: true, redirectOnFail: false });
+        if (!loaded) {
+          state.adminAuthed = false;
+          cloud.adminToken = null;
+          sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+          showToast('Could not load admin data from the cloud. Please try again.', 'error');
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = originalLabel; }
+          return;
+        }
+        showToast('Admin access granted.', 'gold');
+        navigate('admin');
+      } catch (err) {
+        showToast('Network error while unlocking the admin panel. Please try again.', 'error');
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = originalLabel; }
+      }
+      return;
+    }
     if (simpleHash(pw) === state.adminPasswordHash) {
       state.adminAuthed = true;
       showToast('Admin access granted.', 'gold');
@@ -1865,14 +2417,32 @@ function renderAdmin() {
     </div>
   `;
   document.getElementById('admin-add-treasure').addEventListener('click', () => openTreasureEditorModal(null));
-  document.getElementById('admin-logout-btn').addEventListener('click', () => { state.adminAuthed = false; navigate('auth'); });
+  document.getElementById('admin-logout-btn').addEventListener('click', async () => {
+    state.adminAuthed = false;
+    if (cloud.enabled) {
+      cloud.adminToken = null;
+      sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+      await syncCloudState({ force: true, silent: true });
+      showToast('Admin panel locked.', 'info');
+      navigate(state.currentUser ? 'dashboard' : 'auth');
+      return;
+    }
+    navigate('auth');
+  });
   root.querySelectorAll('[data-admintab]').forEach(btn => {
     btn.addEventListener('click', () => { state.adminTab = btn.dataset.admintab; renderAdmin(); refreshIcons(); });
   });
 
   const body = document.getElementById('admin-tab-body');
   if (state.adminTab === 'treasures') {
-    body.innerHTML = `
+    body.innerHTML = state.treasures.length === 0 ? `
+      <div class="glass-card rounded-3xl p-8 text-center space-y-3">
+        <i data-lucide="package-open" class="h-10 w-10 mx-auto text-gold-400/70"></i>
+        <h3 class="text-base font-bold text-white">No treasures configured yet</h3>
+        <p class="text-xs text-slate-400 max-w-md mx-auto">Register your first treasure with "Add Treasure", or generate the 10 classic campus relics with matching printable markers in one tap.</p>
+        <button id="admin-seed-defaults" class="btn-gold rounded-xl px-5 py-2.5 text-xs font-bold inline-flex items-center gap-1.5"><i data-lucide="sparkles" class="h-4 w-4"></i> Generate 10 Default Treasures</button>
+      </div>
+    ` : `
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         ${state.treasures.map(t => `
           <div class="glass-card rounded-2xl p-4 flex gap-4 items-start">
@@ -1900,15 +2470,24 @@ function renderAdmin() {
       const item = state.treasures.find(x => x.id === b.dataset.edit);
       if (item) openTreasureEditorModal(item);
     }));
-    body.querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('click', () => {
+    body.querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('click', async () => {
       const item = state.treasures.find(x => x.id === b.dataset.toggle);
-      if (item) {
-        item.active = !item.active;
-        saveStateToStorage();
-        showToast(`${item.name} is now ${item.active ? 'Active' : 'Inactive'}.`, 'info');
+      if (!item) return;
+      if (cloud.enabled) {
+        b.disabled = true;
+        const result = await adminAction('/api/admin/treasures', { action: 'toggle', id: item.id });
+        if (!result.ok) { b.disabled = false; return; }
+        const updated = state.treasures.find(x => x.id === item.id) || item;
+        showToast(`${updated.name} is now ${updated.active ? 'Active' : 'Inactive'}.`, 'info');
         renderAdmin();
         refreshIcons();
+        return;
       }
+      item.active = !item.active;
+      saveStateToStorage();
+      showToast(`${item.name} is now ${item.active ? 'Active' : 'Inactive'}.`, 'info');
+      renderAdmin();
+      refreshIcons();
     }));
     body.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.del;
@@ -1923,7 +2502,17 @@ function renderAdmin() {
         </div>
       `);
       document.getElementById('cancel-del-btn').addEventListener('click', closeModal);
-      document.getElementById('confirm-del-btn').addEventListener('click', () => {
+      document.getElementById('confirm-del-btn').addEventListener('click', async () => {
+        if (cloud.enabled) {
+          const result = await adminAction('/api/admin/treasures', { action: 'delete', id });
+          if (!result.ok) return;
+          fingerprintCache.clear();
+          closeModal();
+          showToast(`Removed treasure ${id}.`, 'info');
+          renderAdmin();
+          refreshIcons();
+          return;
+        }
         state.treasures = state.treasures.filter(x => x.id !== id);
         fingerprintCache.clear();
         saveStateToStorage();
@@ -1933,6 +2522,30 @@ function renderAdmin() {
         refreshIcons();
       });
     }));
+    const seedBtn = document.getElementById('admin-seed-defaults');
+    if (seedBtn) seedBtn.addEventListener('click', async () => {
+      seedBtn.disabled = true;
+      const defaults = buildDefaultTreasures().map(t => ({
+        id: t.id, name: t.name, location: t.location, message: t.message, points: t.points, active: t.active,
+        markerDataUrl: t.markerDataUrl, treasureImageUrl: t.treasureImageUrl, color: t.color, accent: t.accent, symbol: t.symbol
+      }));
+      if (cloud.enabled) {
+        const result = await adminAction('/api/admin/treasures', { action: 'create_many', treasures: defaults });
+        if (!result.ok) { seedBtn.disabled = false; return; }
+        fingerprintCache.clear();
+        showToast(`Generated ${result.data.inserted} default campus treasures.`, 'success');
+        renderAdmin();
+        refreshIcons();
+        return;
+      }
+      const existing = new Set(state.treasures.map(t => t.id));
+      for (const t of defaults) if (!existing.has(t.id)) state.treasures.push(Object.assign({}, t, { createdAt: new Date().toISOString() }));
+      fingerprintCache.clear();
+      saveStateToStorage();
+      showToast('Generated 10 default campus treasures.', 'success');
+      renderAdmin();
+      refreshIcons();
+    });
   } else if (state.adminTab === 'students') {
     body.innerHTML = `
       <div class="glass-card rounded-3xl overflow-hidden">
@@ -2006,13 +2619,20 @@ function renderAdmin() {
         </div>
       </div>
     `;
-    document.getElementById('save-title-btn').addEventListener('click', () => {
+    document.getElementById('save-title-btn').addEventListener('click', async () => {
       const val = document.getElementById('event-title-input').value.trim();
-      if (val) {
-        state.eventTitle = val;
-        saveStateToStorage();
+      if (!val) return;
+      if (cloud.enabled) {
+        const result = await adminAction('/api/admin/settings', { eventTitle: val });
+        if (!result.ok) return;
         showToast('Event title updated.', 'success');
+        renderAdmin();
+        refreshIcons();
+        return;
       }
+      state.eventTitle = val;
+      saveStateToStorage();
+      showToast('Event title updated.', 'success');
     });
     document.getElementById('reset-game-btn').addEventListener('click', () => {
       openModal(`
@@ -2026,7 +2646,16 @@ function renderAdmin() {
         </div>
       `);
       document.getElementById('cancel-reset-btn').addEventListener('click', closeModal);
-      document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+      document.getElementById('confirm-reset-btn').addEventListener('click', async () => {
+        if (cloud.enabled) {
+          const result = await adminAction('/api/admin/settings', { action: 'reset' });
+          if (!result.ok) return;
+          closeModal();
+          showToast('Game reset complete. Ready for a new campus event!', 'gold');
+          renderAdmin();
+          refreshIcons();
+          return;
+        }
         state.discoveries = [];
         state.eventStartedAt = new Date().toISOString();
         saveStateToStorage();
@@ -2043,14 +2672,12 @@ function renderAdmin() {
 // BOOT
 // ============================================================================
 document.getElementById('brand-home-btn').addEventListener('click', () => navigate(state.currentUser ? 'dashboard' : 'auth'));
-try {
-  seedInitialState();
-  render();
-} catch (err) {
+
+boot().catch((err) => {
   console.error('Boot failed:', err);
   document.getElementById('app-root').innerHTML =
     '<div class="glass-card rounded-2xl p-6 text-sm text-rose-200">Something went wrong while starting the app: ' + esc(err && err.message) + '</div>';
-}
+});
     </script>
 </body>
 

@@ -1,0 +1,17 @@
+{
+  "name": "riddhi-s-project",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Smart College Treasure Hunt — multi-device edition (Supabase Auth + PostgreSQL + Vercel Serverless Functions)",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "scripts": {
+    "hash:admin": "node scripts/hash-admin-passphrase.js",
+    "test:api": "node tests/api.test.js",
+    "test:e2e": "node tests/e2e.test.js"
+  }
+}

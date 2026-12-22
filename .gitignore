@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Vercel local project link
+.vercel/
+
+# Test artifacts / temporary local database data
+tests/.tmp/
+test-results/
+playwright-report/
+*.log

@@ -1,0 +1,11 @@
+{
+  "name": "treasure-hunt-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local integration + browser E2E tests (not deployed to Vercel)",
+  "dependencies": {
+    "embedded-postgres": "^19.0.0-beta.20",
+    "pg": "^8.23.1",
+    "playwright-core": "^1.66.1"
+  }
+}
